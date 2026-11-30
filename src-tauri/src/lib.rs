@@ -1105,6 +1105,25 @@ fn show_contacts(app: AppHandle, query: Option<String>) {
     let _ = (app, query);
 }
 
+/// A calendar file (.ics) opened with Minuteman (desktop.rs `open_file`).
+#[derive(Serialize, Clone)]
+pub struct OpenedFile {
+    /// Its file name.
+    name: String,
+    /// What's in it (empty if it couldn't be read).
+    text: String,
+}
+
+/// The calendar files opened with Minuteman since last asked, for the
+/// calendar window to show their events to add (src/open-file.ts).
+#[tauri::command]
+fn take_opened_files() -> Vec<OpenedFile> {
+    #[cfg(desktop)]
+    return desktop::take_opened_files();
+    #[cfg(mobile)]
+    Vec::new()
+}
+
 /// Hides Contacts' small window under its menu bar icon (Esc in it).
 #[tauri::command]
 fn hide_contacts_popup(app: AppHandle) {
@@ -1294,6 +1313,7 @@ pub fn run() {
             log_interaction,
             show_contacts,
             hide_contacts_popup,
+            take_opened_files,
             set_contacts_popup_detached,
             todoist_status,
             todoist_connect,
@@ -1331,6 +1351,11 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = _event {
                 desktop::show_main(_app);
+            }
+            // A calendar file or subscription link opened with Minuteman.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = &_event {
+                desktop::open_urls(_app, urls);
             }
         });
 }

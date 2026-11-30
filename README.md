@@ -116,6 +116,17 @@ Website: [lukejs97.github.io/minuteman](https://lukejs97.github.io/minuteman/)
   [Open-Meteo](https://open-meteo.com/), free and without an account.
 - **Search** (magnifier, `/` or Cmd/Ctrl+F): events and tasks from a year back
   to a year ahead.
+- **Calendar files and subscriptions** (Mac and Windows): open an `.ics` file
+  (an invite in Mail, a "Save to calendar" download) with Minuteman and each
+  event in it opens in New event, filled in (time, time zone, place, notes,
+  repeat, alerts), to add to the calendar you pick. Guests in the file aren't
+  added, so no one is emailed. A file of more than ten events points you to
+  Google Calendar's Import. A `webcal:` subscription link opens Google
+  Calendar's "add by URL" for it in your browser, and once added, its events
+  show here. To make Minuteman the app for both: on a Mac, Calendar →
+  Settings → General → **Default calendar app** (or Get Info on any `.ics` →
+  Open with → Change All); on Windows, Settings → Apps → Default apps →
+  Minuteman.
 - **Contacts**, Minuteman's Cardhop: your Google contacts in a window of their
   own (the person button, `C`, the menu bar icon's menu, or `⌥⌘K` / Ctrl+Alt+K
   from any app; on a phone or the website, its own page). It's also like an

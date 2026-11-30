@@ -1,8 +1,10 @@
 //! Desktop only: the menu bar (on Windows, notification area) icon and its
 //! small window, the Contacts window and its own menu bar icon (and, on a
 //! Mac, its "Minuteman Contacts" app), the quick-add and contacts keyboard
-//! shortcuts, and staying open in the menu bar when the main window is closed.
+//! shortcuts, staying open in the menu bar when the main window is closed,
+//! and calendar files (.ics) and subscription links (webcal:) opened with it.
 
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -109,17 +111,102 @@ pub fn setup(app: &mut App) -> tauri::Result<()> {
     if just_contacts {
         show_contacts(app.handle(), None);
     }
+    // Started by opening a calendar file or link (Windows; a Mac says so in RunEvent::Opened).
+    open_args(app.handle(), std::env::args().skip(1));
     Ok(())
 }
 
 /// Opened again while running (see the single-instance plugin in lib.rs):
-/// Contacts if that's what was opened ("Minuteman Contacts"), else the calendar.
+/// Contacts if that's what was opened ("Minuteman Contacts"), a calendar
+/// file or link if one was, else the calendar.
 pub fn opened_again(app: &AppHandle, args: &[String]) {
     if args.iter().any(|arg| arg == OPEN_CONTACTS) {
         show_contacts(app, None);
-    } else {
+    } else if !open_args(app, args.iter().skip(1).cloned()) {
         show_main(app);
     }
+}
+
+// ---------- Calendar files and subscription links ----------
+
+/// Told to the calendar window when a calendar file is waiting (src/open-file.ts).
+const FILE_OPENED: &str = "calendar-file-opened";
+/// Larger than this isn't a file of events to add (and isn't read).
+const MOST_FILE_BYTES: u64 = 5 * 1024 * 1024;
+/// Calendar files opened, until the calendar window takes them (`take_opened_files`).
+static OPENED_FILES: Mutex<Vec<crate::OpenedFile>> = Mutex::new(Vec::new());
+
+fn is_subscription(link: &str) -> bool {
+    let link = link.to_ascii_lowercase();
+    link.starts_with("webcal:") || link.starts_with("webcals:")
+}
+
+/// The calendar files (.ics) and subscription links (webcal:) in `args`,
+/// opened: how Windows hands them over. True if there were any.
+pub fn open_args(app: &AppHandle, args: impl IntoIterator<Item = String>) -> bool {
+    let mut any = false;
+    for arg in args {
+        if is_subscription(&arg) {
+            subscribe(app, &arg);
+            any = true;
+        } else if arg.to_ascii_lowercase().ends_with(".ics") && Path::new(&arg).is_file() {
+            open_file(app, Path::new(&arg));
+            any = true;
+        }
+    }
+    any
+}
+
+/// Files and links a Mac opened with Minuteman (Finder, Mail, a link clicked).
+#[cfg(target_os = "macos")]
+pub fn open_urls(app: &AppHandle, urls: &[tauri::Url]) {
+    for url in urls {
+        if url.scheme() == "file" {
+            if let Ok(path) = url.to_file_path() {
+                open_file(app, &path);
+            }
+        } else if is_subscription(url.as_str()) {
+            subscribe(app, url.as_str());
+        }
+    }
+}
+
+/// Reads a calendar file for the calendar window, which shows its events to add.
+fn open_file(app: &AppHandle, path: &Path) {
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let fits = std::fs::metadata(path).is_ok_and(|m| m.len() <= MOST_FILE_BYTES);
+    // Unreadable (or too big): sent empty, so the window says it has no events.
+    let text = if fits {
+        std::fs::read(path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default()
+    } else {
+        String::new()
+    };
+    if let Ok(mut files) = OPENED_FILES.lock() {
+        files.push(crate::OpenedFile { name, text });
+    }
+    show_main(app);
+    let _ = app.emit_to("main", FILE_OPENED, ());
+}
+
+/// The calendar files waiting, now taken by the calendar window.
+pub fn take_opened_files() -> Vec<crate::OpenedFile> {
+    OPENED_FILES.lock().map(|mut files| std::mem::take(&mut *files)).unwrap_or_default()
+}
+
+/// A subscription link: Google Calendar's "add by URL" for it, in the
+/// browser. Once added there, its events show here with your other calendars.
+fn subscribe(app: &AppHandle, link: &str) {
+    use tauri_plugin_opener::OpenerExt;
+    let _ = app.opener().open_url(google_subscribe_url(link), None::<&str>);
+}
+
+fn google_subscribe_url(link: &str) -> String {
+    // Google takes the link as webcal://, whichever it came as.
+    let rest = link.split_once(':').map_or(link, |(_, rest)| rest).trim_start_matches('/');
+    let link = format!("webcal://{rest}");
+    url::Url::parse_with_params("https://calendar.google.com/calendar/r", &[("cid", link.as_str())])
+        .map(|u| u.to_string())
+        .unwrap_or_else(|_| "https://calendar.google.com/calendar/r/settings/addbyurl".into())
 }
 
 /// Contacts' own menu bar icon: click for its small window (search, the
@@ -810,6 +897,26 @@ fn center_menu_bar_text(tray: &tauri::tray::TrayIcon, text: Option<String>) {
         }
         button.setAttributedTitle(&title);
     });
+}
+
+#[cfg(test)]
+mod calendar_link_tests {
+    use super::*;
+
+    #[test]
+    fn subscription_links_go_to_googles_add_by_url() {
+        assert!(is_subscription("webcal://calendars.example.com/lexington.ics"));
+        assert!(is_subscription("WEBCALS://calendars.example.com/lexington.ics"));
+        assert!(!is_subscription("https://calendars.example.com/lexington.ics"));
+        assert_eq!(
+            google_subscribe_url("webcal://calendars.example.com/lexington.ics?town=concord"),
+            "https://calendar.google.com/calendar/r?cid=webcal%3A%2F%2Fcalendars.example.com%2Flexington.ics%3Ftown%3Dconcord"
+        );
+        assert_eq!(
+            google_subscribe_url("webcals://calendars.example.com/a.ics"),
+            "https://calendar.google.com/calendar/r?cid=webcal%3A%2F%2Fcalendars.example.com%2Fa.ics"
+        );
+    }
 }
 
 #[cfg(test)]

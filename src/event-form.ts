@@ -29,6 +29,7 @@ import { askSeriesChoice } from "./series";
 import { el, focusDialog } from "./dom";
 import { EVENT_COLORS } from "./event-colors";
 import { enableGuestSuggestions } from "./guest-suggest";
+import { itemFromFile, type FileEvent } from "./ics";
 import { enablePlaceSuggestions, findPlace, type PlaceSuggestion } from "./place-suggest";
 import { parseEvent, parseTask, REPEAT_RULES, type Repeat } from "./quick-parse";
 import { describeRecurrence, endAfter } from "./recurrence";
@@ -101,6 +102,17 @@ export function openNew(
 /** Opens the New window filled in like `item`: a copy to change and add. */
 export function openDuplicate(item: AgendaItem, onSaved: (saved: Saved) => void): void {
   new Form(onSaved, item.kind === "task" ? "task" : "event", null, null, "", item).open();
+}
+
+/**
+ * Opens the New window filled in from an event in a calendar file (ics.ts),
+ * to add to one of your calendars. Resolves once it's closed, added or not.
+ */
+export function openFromFile(event: FileEvent, onSaved: (saved: Saved) => void, where = ""): Promise<void> {
+  const form = new Form(onSaved, "event", null, null, "", itemFromFile(event), event);
+  form.fileWhere = where;
+  form.open();
+  return form.closed;
 }
 
 /**
@@ -282,7 +294,16 @@ class Form {
     private startSentence = "",
     /** When duplicating: the event or task it's a copy of. */
     private copyOf: AgendaItem | null = null,
+    /** Adding an event from a calendar file: it (`copyOf` is it as an item). */
+    private fromFile: FileEvent | null = null,
   ) {}
+
+  /** Said above the fields when adding from a file: what wasn't carried over. */
+  private fileNote = "";
+  /** Adding from a file of several: which this is ("Event 2 of 3 in …"). */
+  fileWhere = "";
+  /** Resolves once the window closes. */
+  readonly closed = new Promise<void>((resolve) => this.dialog.addEventListener("close", () => resolve()));
 
   open(): void {
     const { dialog } = this;
@@ -336,6 +357,7 @@ class Form {
     if (this.item) this.fillFromItem(this.item);
     else if (this.copyOf) this.fillFromItem(this.copyOf, true);
     else this.fillDefaults();
+    if (this.fromFile) this.fillFromFile(this.fromFile);
     // Opened as the other kind ("Make it a task"): its fields from the item's.
     const source = this.item ?? this.copyOf;
     if (source && kindOf(source) !== this.mode) this.carry(kindOf(source), this.mode);
@@ -549,10 +571,12 @@ class Form {
     this.mode = mode;
     const event = mode === "event";
     const converting = this.converting();
-    this.convertNote.hidden = !converting;
-    this.convertNote.textContent = event
-      ? "Saving adds it to Google Calendar and deletes the task from Todoist."
-      : "Saving adds it to Todoist and deletes the event from Google Calendar.";
+    this.convertNote.hidden = !converting && !this.fileNote;
+    this.convertNote.textContent = converting
+      ? event
+        ? "Saving adds it to Google Calendar and deletes the task from Todoist."
+        : "Saving adds it to Todoist and deletes the event from Google Calendar."
+      : this.fileNote;
     this.title.textContent = converting
       ? event
         ? "Make it an event"
@@ -561,7 +585,7 @@ class Form {
       ? event
         ? "Edit event"
         : "Edit task"
-      : this.copyOf
+      : this.copyOf && !this.fromFile
         ? event
           ? "Clone event"
           : "Clone task"
@@ -711,6 +735,27 @@ class Form {
       this.repeat.disabled = true;
     }
     this.notifyRow.hidden = !item.attendees.some((a) => !a.isSelf);
+  }
+
+  /** From a calendar file: its repeat and alerts (or the usual alerts), and a note of what's left out. */
+  private fillFromFile(event: FileEvent): void {
+    if (event.reminders.length === 0) this.alerts.setDefault();
+    const notes: string[] = this.fileWhere ? [this.fileWhere] : [];
+    if (event.cancelled) notes.push("The file says this event is canceled.");
+    if (event.rules.length) {
+      this.repeat.value = "custom";
+      this.customRepeat.show();
+      if (!this.customRepeat.setFromRules(event.rules)) {
+        this.repeat.value = "";
+        this.customRepeat.hide();
+        notes.push("It repeats in a way Minuteman can't show, so it's added once.");
+      }
+    }
+    if (event.guests > 0) {
+      const people = event.guests === 1 ? "1 person" : `${event.guests} people`;
+      notes.push(`The file invites ${people}. They aren't added as guests, so no one is emailed.`);
+    }
+    this.fileNote = notes.join(" ");
   }
 
   /** Custom… chosen: the editor, starting from the series' own rule when editing one. */
