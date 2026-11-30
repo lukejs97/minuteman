@@ -22,7 +22,8 @@ import { GO_TO_DAY, openContacts, separateApps } from "./contacts/open";
 import { openDetails, showItemMenu } from "./details";
 import { setUpDockMenu } from "./dock-menu";
 import { el, setItemMenu } from "./dom";
-import { openDuplicate, openEdit, openNew, type At } from "./event-form";
+import { openDuplicate, openEdit, openNew, type At, type Saved } from "./event-form";
+import { FILE_OPENED, openCalendarFiles } from "./open-file";
 import { askSeriesChoice, inSeries, moveInSeries, type SeriesChoice } from "./series";
 import { isHidden, offerUndo, onHiddenChange } from "./undo";
 import { openSearch } from "./search";
@@ -472,19 +473,25 @@ function showDetails(item: AgendaItem): void {
 
 /** Opens "New event" (or task); once it's added, shows the day it's on. */
 function newEvent(mode: "event" | "task" = "event", at: At | null = null): void {
-  openNew(
-    ({ start, allDay }) => {
-      cache.clear();
-      announceChange();
-      // A task without a date isn't on the calendar; one added where you
-      // clicked is already on screen.
-      if (!start || (at && isSameDay(start, at.start))) return void load();
-      if (!allDay) reveal = start;
-      goTo(state.view, start);
-    },
-    mode,
-    at,
-  );
+  openNew(added(at), mode, at);
+}
+
+/** Once something's added: shows the day it's on (`at`: where it was added from, already on screen). */
+function added(at: At | null = null): (saved: Saved) => void {
+  return ({ start, allDay }) => {
+    cache.clear();
+    announceChange();
+    // A task without a date isn't on the calendar; one added where you
+    // clicked is already on screen.
+    if (!start || (at && isSameDay(start, at.start))) return void load();
+    if (!allDay) reveal = start;
+    goTo(state.view, start);
+  };
+}
+
+/** Calendar files opened with Minuteman (Finder, Explorer, Mail): their events to add, once signed in. */
+function openFiles(): void {
+  if (isTauri() && !toolbar.hidden) void openCalendarFiles(added());
 }
 
 /** Opens search; a chosen result shows its day, then its details. */
@@ -720,6 +727,7 @@ async function start(): Promise<void> {
     void listen<string>(GO_TO_DAY, (event) => {
       if (!toolbar.hidden && /^\d{4}-\d{2}-\d{2}$/.test(event.payload)) goTo("day", parseDate(event.payload));
     });
+    void listen(FILE_OPENED, openFiles);
   }
   const askedDay = new URLSearchParams(location.search).get("date");
   if (askedDay && /^\d{4}-\d{2}-\d{2}$/.test(askedDay)) {
@@ -731,8 +739,10 @@ async function start(): Promise<void> {
     history.replaceState(null, "", kept.size ? `${location.pathname}?${kept}` : location.pathname);
   }
   try {
-    if (await authStatus()) showCalendar();
-    else showSignedOut();
+    if (await authStatus()) {
+      showCalendar();
+      openFiles();
+    } else showSignedOut();
   } catch (e) {
     showSignedOut(errorMessage(e));
   }

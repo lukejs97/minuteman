@@ -46,6 +46,16 @@
         "installerHooks": "windows/hooks.nsh"
       }
     },
+    "fileAssociations": [
+      {
+        "ext": ["ics"],
+        "contentTypes": ["com.apple.ical.ics"],
+        "mimeType": "text/calendar",
+        "name": "Calendar event",
+        "description": "Calendar event",
+        "role": "Viewer"
+      }
+    ],
     "macOS": {
       "infoPlist": "Info.macos.plist",
       "entitlements": "Entitlements.macos.plist"
@@ -56,6 +66,9 @@
   },
   "plugins": {
     "deep-link": {
+      "desktop": {
+        "schemes": ["webcal", "webcals"]
+      },
       "mobile": [
         {
           "scheme": ["com.googleusercontent.apps.454006958306-jt3q1gtalsp37n0r1bkkn6nputgu3ab4"],
