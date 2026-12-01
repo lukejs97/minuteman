@@ -294,6 +294,7 @@ fn event_item(event: &EKEvent) -> AgendaItem {
         url: None,
         completed: false,
         overdue: false,
+        due_at: None,
         priority: None,
         account: None,
         list_id: calendar.as_deref().map(|c| unsafe { c.calendarIdentifier() }.to_string()),
@@ -378,6 +379,7 @@ fn reminder_item(reminder: &EKReminder, from: NaiveDate, to: NaiveDate, today: N
     let at = local(&date);
     let overdue = at.date_naive() < today;
     let day = if overdue { today } else { at.date_naive() };
+    let due_at = overdue.then(|| if timed { at.to_rfc3339() } else { at.date_naive().to_string() });
     if day < from || day >= to {
         return None;
     }
@@ -411,6 +413,7 @@ fn reminder_item(reminder: &EKReminder, from: NaiveDate, to: NaiveDate, today: N
         url: None,
         completed: false,
         overdue,
+        due_at,
         priority: Some(priority),
         account: None,
         list_id: list.as_deref().map(|c| unsafe { c.calendarIdentifier() }.to_string()),

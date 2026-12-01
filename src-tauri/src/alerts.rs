@@ -446,6 +446,7 @@ mod tests {
             url: None,
             completed: false,
             overdue: false,
+            due_at: None,
             priority: None,
             account: None,
             list_id: None,

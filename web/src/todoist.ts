@@ -176,6 +176,7 @@ function toAgendaItem(
     url: `https://app.todoist.com/app/task/${task.id}`,
     completed: false,
     overdue,
+    dueAt: overdue ? ("day" in due ? due.day : due.time.toISOString()) : null,
     // Flip to Todoist's on-screen numbering: 1 = P1 (most urgent).
     priority: 5 - Math.min(4, Math.max(1, task.priority)),
     account: null,

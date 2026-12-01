@@ -284,6 +284,10 @@ fn to_agenda_item(
         return None;
     }
 
+    let due_at = overdue.then(|| match &due {
+        DueAt::Day(day) => day.to_string(),
+        DueAt::Time(time) => time.to_rfc3339(),
+    });
     let (start, end, all_day) = match due {
         // Shown as an all-day item on today, whenever it was due.
         _ if overdue => (today.to_string(), (today + Days::new(1)).to_string(), true),
@@ -321,6 +325,7 @@ fn to_agenda_item(
         list_name: project.map_or_else(|| "Todoist".to_string(), |p| p.name.clone()),
         completed: false,
         overdue,
+        due_at,
         // Flip to Todoist's on-screen numbering: 1 = P1 (most urgent).
         priority: Some(5 - task.priority.clamp(1, 4)),
         account: None,

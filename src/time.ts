@@ -110,9 +110,12 @@ const shortDayWithYearFormat = new Intl.DateTimeFormat(undefined, {
  * (exact wording follows the system's language). For all-day items, `end`
  * is the midnight after the last day.
  */
+/** "Sat, Nov 28" (with the year when it isn't this one). */
+export const describeDay = (d: Date): string =>
+  (d.getFullYear() === new Date().getFullYear() ? shortDayFormat : shortDayWithYearFormat).format(d);
+
 export function describeTimes(start: Date, end: Date, allDay: boolean): string {
-  const thisYear = new Date().getFullYear();
-  const day = (d: Date) => (d.getFullYear() === thisYear ? shortDayFormat : shortDayWithYearFormat).format(d);
+  const day = describeDay;
   if (allDay) {
     const last = addDays(end, -1);
     return `${last <= start ? day(start) : `${day(start)} – ${day(last)}`} · All day`;

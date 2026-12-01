@@ -147,7 +147,7 @@ function sampleItems(from: Date, to: Date): AgendaItem[] {
     if (weekday === 3) task(day, "Shoe the horse", 2, HOME, 13);
     if (weekday === 5) task(day, "Send the ledger to the Committee", 1, WORK_TASKS);
     if (isSameDay(day, today)) {
-      task(day, "Finish the silver tea set", 1, PERSONAL_TASKS, undefined, true);
+      task(day, "Finish the silver tea set", 1, PERSONAL_TASKS, undefined, true, { dueAt: toDateString(addDays(today, -2)) });
       task(day, "Buy lantern oil", 3, HOME);
       timed(day, "Coffee at the Green Dragon", PERSONAL, 16, 45, "Green Dragon Tavern, Union St, Boston, MA");
     }

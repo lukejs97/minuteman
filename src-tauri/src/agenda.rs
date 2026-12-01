@@ -80,6 +80,10 @@ pub struct AgendaItem {
     pub completed: bool,
     /// Tasks only: due before today, and shown on today instead.
     pub overdue: bool,
+    /// Overdue tasks: when they were due ("YYYY-MM-DD", or an RFC 3339
+    /// timestamp for a time), since `start` is today's.
+    #[serde(default)]
+    pub due_at: Option<String>,
     /// Tasks only: 1 (most urgent) to 4, as numbered in the Todoist app.
     pub priority: Option<u8>,
     /// Google events: the account they're in.

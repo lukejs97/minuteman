@@ -1375,6 +1375,7 @@ fn to_agenda_item(account: &str, can_edit: bool, calendar: &CalendarListEntry, e
         url: event.html_link,
         completed: false,
         overdue: false,
+        due_at: None,
         priority: None,
     })
 }

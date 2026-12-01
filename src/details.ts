@@ -24,7 +24,7 @@ import { deleteInSeries, inSeries } from "./series";
 import { deleteWithUndo } from "./undo";
 import { leaveDetail } from "./leave";
 import { mapLink } from "./maps";
-import { describeTimes, itemEnd, itemStart } from "./time";
+import { daysBetween, describeDay, describeTimes, itemEnd, itemStart, parseDate, timeFormat } from "./time";
 
 const RESPONSES: Record<string, string> = {
   accepted: "Going",
@@ -62,6 +62,16 @@ const ICONS = {
   edit: '<path d="M14.5 5.5l4 4L8 20H4v-4z" /><path d="M12.5 7.5l4 4" />',
 };
 
+/** An overdue task's When: the day it was due (it's shown on today), and how long ago. */
+function overdueWhen(item: AgendaItem): string {
+  if (!item.dueAt) return "Overdue";
+  const timed = item.dueAt.includes("T");
+  const due = timed ? new Date(item.dueAt) : parseDate(item.dueAt);
+  const days = daysBetween(due, new Date());
+  const ago = days === 1 ? "yesterday" : `${days} days ago`;
+  return `Overdue · due ${describeDay(due)}${timed ? `, ${timeFormat.format(due)}` : ""} (${ago})`;
+}
+
 export function openDetails(item: AgendaItem, actions: DetailActions): void {
   const dialog = el("dialog", "dialog details");
   dialog.setAttribute("aria-labelledby", "details-title");
@@ -79,7 +89,7 @@ export function openDetails(item: AgendaItem, actions: DetailActions): void {
 
   const rows = el("div", "details-rows");
   let when = describeTimes(itemStart(item), itemEnd(item), item.allDay);
-  if (item.kind === "task") when = item.overdue ? `Overdue · shown on ${when}` : `Due ${when}`;
+  if (item.kind === "task") when = item.overdue ? overdueWhen(item) : `Due ${when}`;
   if (item.recurring) when += " · Repeats";
   if (item.floating && !item.allDay) when += " · Same time in any time zone";
   rows.append(row("When", when));

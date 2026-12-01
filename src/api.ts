@@ -57,6 +57,8 @@ export interface AgendaItem {
   completed: boolean;
   /** Tasks only: due before today, and shown on today instead. */
   overdue: boolean;
+  /** Overdue tasks: when they were due ("YYYY-MM-DD", or an ISO timestamp for a time), since `start` is today's. */
+  dueAt?: string | null;
   /** Tasks only: 1 (most urgent) to 4, as numbered in the Todoist app. */
   priority: number | null;
   /** Google events: the account they're in. */
