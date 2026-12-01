@@ -6,6 +6,10 @@
 ; (desktop.rs OPEN_CONTACTS, and the single-instance plugin in lib.rs). Its
 ; icon is contacts.ico, installed beside Minuteman (bundle → resources).
 
+; The Finish page's "Create desktop shortcut": unticked to start with (tick
+; it for one). Read when Tauri's installer adds that page, after this file.
+!define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
+
 !macro NSIS_HOOK_POSTINSTALL
   CreateShortCut "$SMPROGRAMS\Minuteman Contacts.lnk" "$INSTDIR\${MAINBINARYNAME}.exe" "--contacts" "$INSTDIR\contacts.ico" 0
 !macroend
