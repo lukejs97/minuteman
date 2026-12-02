@@ -1836,14 +1836,17 @@ dialog:focus {
   }
 }
 
-/* Edit forms (New / Edit event or task, a contact, Settings' screens),
-   any screen with Back at the bottom, and an event's details: Save and Cancel, or Edit, Delete…, stay in view at
-   the bottom as it scrolls, over its bottom padding, with a soft edge
-   above them. */
+/* Every window's buttons at its bottom (Save and Cancel, Done, Edit,
+   Delete…): edit forms, Settings and its screens, an event's details,
+   Google accounts, Todoist, duplicate contacts, a photo's crop, and the
+   small questions. They stay in view at the bottom as it scrolls, over its
+   bottom padding, with a soft edge above them. */
 .event-form .dialog-buttons,
 .dialog.settings form .dialog-buttons,
 .dialog .dialog-buttons.back-row,
-.details > .dialog-buttons {
+.details > .dialog-buttons,
+.dialog > .dialog-buttons:last-child,
+.dialog > form:last-child > .dialog-buttons:last-child {
   position: sticky;
   bottom: -16px;
   z-index: 2;
@@ -1851,6 +1854,32 @@ dialog:focus {
   padding: 10px 22px 16px;
   background: var(--bg);
   box-shadow: 0 -10px 12px -12px rgb(0 0 0 / 0.35);
+}
+
+/* The soft edge only while something is under the buttons: not in a window
+   that doesn't scroll (a short question), nor scrolled to its end. Browsers
+   that can't tell keep it always. */
+@supports (animation-timeline: scroll()) {
+  .event-form .dialog-buttons,
+  .dialog.settings form .dialog-buttons,
+  .dialog .dialog-buttons.back-row,
+  .details > .dialog-buttons,
+  .dialog > .dialog-buttons:last-child,
+  .dialog > form:last-child > .dialog-buttons:last-child {
+    box-shadow: none;
+    animation: dialog-buttons-edge linear both;
+    animation-timeline: scroll(nearest block);
+  }
+}
+
+@keyframes dialog-buttons-edge {
+  from,
+  96% {
+    box-shadow: 0 -10px 12px -12px rgb(0 0 0 / 0.35);
+  }
+  to {
+    box-shadow: 0 -10px 12px -12px rgb(0 0 0 / 0);
+  }
 }
 
 /* Phones, with the keyboard up: the form sits just above it, so Save and
