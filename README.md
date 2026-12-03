@@ -148,7 +148,10 @@ Website: [lukejs97.github.io/minuteman](https://lukejs97.github.io/minuteman/)
   calendar and MM Contacts leave out their switch to each other; a guest's
   name or a birthday still opens the other page there, with a way back. In a
   browser tab the switch moves between the two pages as always, and in the
-  desktop apps each has its own window. One box does everything, and the line under it says what Enter will do:
+  desktop apps each has its own window. An iPhone keeps a Home Screen app in
+  one place, so adding MM Contacts to a Focus's page takes it off another; for
+  a second icon, add `/contacts-2.html` too: the same Contacts, which iOS
+  takes for another app (sign in once in it, as it keeps its own sign-in). One box does everything, and the line under it says what Enter will do:
   - type a name, company, email or part of a number to **find** someone;
   - type someone new, like "Abigail Adams abigail@example.com 555-0100 Writer
     at Braintree birthday November 22", to **add** them (phones, emails,

@@ -53,6 +53,29 @@ function withHeaders(response: Response, extra: Record<string, string> = {}): Re
   return out;
 }
 
+/** The second Home Screen copy of Minuteman Contacts (`contactsCopy`). */
+const CONTACTS_COPY = "/contacts-2.html";
+
+/**
+ * Minuteman Contacts again, at its own address and with its own manifest
+ * (contacts-2.webmanifest, its own id), so an iPhone takes it for another
+ * app: an icon of its own, for a second Home Screen page (iOS keeps a web
+ * app in one place, and a Focus's page takes it from another). The same
+ * page otherwise; iOS keeps its sign-in apart, as for any Home Screen app.
+ */
+async function contactsCopy(request: Request, env: Env, url: URL): Promise<Response> {
+  let page = await env.ASSETS.fetch(new Request(new URL("/contacts.html", url), request));
+  // The assets may send /contacts.html on to /contacts.
+  const moved = page.headers.get("Location");
+  if (page.status >= 300 && page.status < 400 && moved) page = await env.ASSETS.fetch(new Request(new URL(moved, url), request));
+  const copy = new HTMLRewriter()
+    .on('link[rel="manifest"]', { element: (link) => void link.setAttribute("href", "/contacts-2.webmanifest") })
+    .transform(page);
+  const out = new Response(copy.body, copy);
+  out.headers.delete("ETag");
+  return withHeaders(out);
+}
+
 function sessionCookie(request: Request): string | null {
   const header = request.headers.get("Cookie") ?? "";
   for (const part of header.split(";")) {
@@ -228,6 +251,7 @@ export default {
     } catch (e) {
       return errorResponse(e);
     }
+    if (url.pathname === CONTACTS_COPY && request.method === "GET") return await contactsCopy(request, env, url);
     return withHeaders(await env.ASSETS.fetch(request));
   },
 } satisfies ExportedHandler<Env>;
