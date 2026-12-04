@@ -1,14 +1,16 @@
 // Repeat → Custom… in the New and Edit form: every N days, weeks, months or
 // years; which weekdays; which day of the month (the 12th, the second
-// Tuesday, the last Friday); and when it ends (never, on a date, or after a
-// number of times). Builds the RRULE Google keeps, and reads one back to
+// Tuesday, the last Friday, or several: the second and fourth Thursday);
+// and when it ends (never, on a date, or after a number of times). Builds the RRULE Google keeps, and reads one back to
 // change it.
 import { el } from "./dom";
+import { byDay, isMonthDay, nextMonthDay, readByDay, type MonthDay } from "./month-days";
 import { describeRecurrence } from "./recurrence";
 
 const DAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const ORDINALS = ["first", "second", "third", "fourth", "fifth"];
+const DAY_FORMAT = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
 type Unit = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
 
 export class RepeatEditor {
@@ -22,6 +24,11 @@ export class RepeatEditor {
   private until = el("input", "text-input repeat-until");
   private count = el("input", "text-input repeat-count");
   private summary = el("div", "form-notes repeat-summary");
+  /** Monthly, "On certain days…": the second Thursday, the fourth Wednesday, … */
+  private monthDays = el("div", "repeat-month-days");
+  private dayRows: MonthDay[] = [];
+  /** The start isn't one of those days: it'd happen then as well. */
+  private startNote = el("div", "form-notes repeat-start-note");
   /** Weekdays chosen by hand: the start date's no longer decides. */
   private daysChosen = false;
 
@@ -29,6 +36,8 @@ export class RepeatEditor {
     private changed: () => void,
     private start: () => Date | null,
     private allDay: () => boolean,
+    /** Moves the event to start on this day (keeping its time and length). */
+    private moveStart: (day: Date) => void = () => {},
   ) {
     this.root.hidden = true;
     this.interval.type = "number";
@@ -83,12 +92,15 @@ export class RepeatEditor {
     every.append(el("span", undefined, "Every"), this.interval, this.unit);
     const end = el("div", "repeat-line");
     end.append(this.ends, this.until, this.count, times);
-    this.root.append(every, this.weekdays, this.monthly, end, this.summary);
+    this.monthDays.setAttribute("role", "group");
+    this.monthDays.setAttribute("aria-label", "On these days of the month");
+    this.root.append(every, this.weekdays, this.monthly, this.monthDays, end, this.startNote, this.summary);
     for (const control of [this.interval, this.unit, this.monthly, this.ends, this.until, this.count]) {
       control.addEventListener("input", () => this.update());
       control.addEventListener("change", () => this.update());
     }
-    this.update();
+    // Not a change: Repeat stays free for the sentence box to fill in.
+    this.update(false);
   }
 
   show(): void {
@@ -131,9 +143,16 @@ export class RepeatEditor {
     }
     this.fillMonthly();
     if (p.FREQ === "MONTHLY") {
-      const nth = /^(-?\d)([A-Z]{2})$/.exec(days[0] ?? "");
-      if (nth) this.monthly.value = nth[1] === "-1" ? "last" : "nth";
-      else this.monthly.value = "day";
+      const nth = readByDay(p.BYDAY ?? "");
+      const start = this.start();
+      // One that's the start's own ("the second Thursday", for a second Thursday): as the start says.
+      const own = nth?.length === 1 && start && isMonthDay(start, nth[0]) && (nth[0].n === -1 || nth[0].n <= 4);
+      if (own) this.monthly.value = nth[0].n === -1 ? "last" : "nth";
+      else if (nth) {
+        this.dayRows = nth;
+        this.monthly.value = "days";
+        this.renderMonthDays();
+      } else this.monthly.value = "day";
     }
     if (p.COUNT) {
       this.ends.value = "after";
@@ -156,7 +175,8 @@ export class RepeatEditor {
     if (unit === "WEEKLY") parts.push(`BYDAY=${(this.chosenDays().length ? this.chosenDays() : [DAYS[start.getDay()]]).join(",")}`);
     if (unit === "MONTHLY") {
       const day = DAYS[start.getDay()];
-      if (this.monthly.value === "nth") parts.push(`BYDAY=${Math.ceil(start.getDate() / 7)}${day}`);
+      if (this.monthly.value === "days") parts.push(`BYDAY=${byDay(this.chosenMonthDays(start))}`);
+      else if (this.monthly.value === "nth") parts.push(`BYDAY=${Math.ceil(start.getDate() / 7)}${day}`);
       else if (this.monthly.value === "last") parts.push(`BYDAY=-1${day}`);
       else parts.push(`BYMONTHDAY=${start.getDate()}`);
     }
@@ -170,6 +190,60 @@ export class RepeatEditor {
       parts.push(`UNTIL=${until}`);
     }
     return `RRULE:${parts.join(";")}`;
+  }
+
+  /** The days of the month chosen, or the start's own when none are yet. */
+  private chosenMonthDays(start: Date): MonthDay[] {
+    if (this.dayRows.length) return this.dayRows;
+    const nth = Math.ceil(start.getDate() / 7);
+    return [{ n: nth <= 4 ? nth : -1, day: DAYS[start.getDay()] }];
+  }
+
+  /** A line for each day of the month chosen: [second] [Thursday] ×, then "Add a day". */
+  private renderMonthDays(): void {
+    const rows = this.dayRows.map((row, i) => {
+      const line = el("div", "repeat-line");
+      const which = el("select", "text-input");
+      for (const [value, words] of [...ORDINALS.map((w, j) => [String(j + 1), w]), ["-1", "last"]]) which.append(new Option(words, value));
+      which.value = String(row.n);
+      which.setAttribute("aria-label", "Which one");
+      const day = el("select", "text-input");
+      DAY_NAMES.forEach((name, j) => day.append(new Option(name, DAYS[j])));
+      day.value = row.day;
+      day.setAttribute("aria-label", "Day of the week");
+      const edited = () => {
+        this.dayRows[i] = { n: Number(which.value), day: day.value };
+        this.update();
+      };
+      which.addEventListener("change", edited);
+      day.addEventListener("change", edited);
+      line.append(el("span", undefined, "The"), which, day);
+      // At least one day: the last one can't be removed.
+      if (this.dayRows.length > 1) {
+        const remove = el("button", "alert-remove", "×");
+        remove.type = "button";
+        remove.setAttribute("aria-label", "Remove this day");
+        remove.addEventListener("click", () => {
+          this.dayRows.splice(i, 1);
+          this.renderMonthDays();
+          this.update();
+        });
+        line.append(remove);
+      }
+      return line;
+    });
+    const add = el("button", "alert-add", "Add a day");
+    add.type = "button";
+    add.addEventListener("click", () => {
+      // The next one along: after the second Thursday, the fourth (as most such meetings go).
+      const last = this.dayRows[this.dayRows.length - 1];
+      const n = last.n === -1 ? 1 : last.n <= 2 ? last.n + 2 : last.n === 3 ? 4 : -1;
+      this.dayRows.push({ n, day: last.day });
+      this.renderMonthDays();
+      this.update();
+      this.monthDays.querySelectorAll("select")[this.dayRows.length * 2 - 2]?.focus();
+    });
+    this.monthDays.replaceChildren(...rows, add);
   }
 
   private chosenDays(): string[] {
@@ -187,6 +261,7 @@ export class RepeatEditor {
       new Option(`On day ${start.getDate()}`, "day"),
       ...(nth <= 4 ? [new Option(`On the ${ORDINALS[nth - 1]} ${name}`, "nth")] : []),
       ...(lastWeek ? [new Option(`On the last ${name}`, "last")] : []),
+      new Option("On certain days…", "days"),
     );
     this.monthly.value = [...this.monthly.options].some((o) => o.value === kept) ? kept : "day";
   }
@@ -195,6 +270,10 @@ export class RepeatEditor {
     const unit = this.unit.value as Unit;
     this.weekdays.hidden = unit !== "WEEKLY";
     this.monthly.hidden = unit !== "MONTHLY";
+    const byDays = unit === "MONTHLY" && this.monthly.value === "days";
+    this.monthDays.hidden = !byDays;
+    if (byDays && !this.dayRows.length) this.dayRows = this.chosenMonthDays(this.start() ?? new Date()).slice();
+    if (byDays && this.monthDays.childElementCount !== this.dayRows.length + 1) this.renderMonthDays();
     this.until.hidden = this.ends.value !== "on";
     this.count.hidden = this.ends.value !== "after";
     this.root.querySelector<HTMLElement>(".repeat-times")!.hidden = this.ends.value !== "after";
@@ -206,7 +285,27 @@ export class RepeatEditor {
     }
     const start = this.start();
     this.summary.textContent = start ? (describeRecurrence([this.rule()], start) ?? "") : "";
+    this.showStartNote(byDays ? start : null);
     if (notify) this.changed();
+  }
+
+  /**
+   * Google counts the start as the first time, whatever the rule: a start
+   * that isn't one of the days chosen would add a time there. Says so, with
+   * the first day that is, to start on instead.
+   */
+  private showStartNote(start: Date | null): void {
+    const days = this.dayRows;
+    if (!start || !days.length || days.some((d) => isMonthDay(start, d))) {
+      this.startNote.hidden = true;
+      return;
+    }
+    const first = nextMonthDay(start, days);
+    const move = el("button", "link-button", `Start on ${DAY_FORMAT.format(first)}`);
+    move.type = "button";
+    move.addEventListener("click", () => this.moveStart(first));
+    this.startNote.replaceChildren(`It starts ${DAY_FORMAT.format(start)}, which isn't one of these days, so it'll happen then too. `, move);
+    this.startNote.hidden = false;
   }
 }
 

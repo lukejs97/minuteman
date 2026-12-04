@@ -3,6 +3,7 @@
 // ("every Monday"), an alert ("remind me 30 min before") and guests (email
 // addresses). Runs locally; chrono-node finds the date and time.
 import * as chrono from "chrono-node/en";
+import { byDay, findMonthDays, nextMonthDay, type MonthDay } from "./month-days";
 import { addDays, MS_PER_MINUTE, startOfDay } from "./time";
 
 export type Repeat = "daily" | "weekdays" | "weekly" | "biweekly" | "monthly" | "yearly";
@@ -27,6 +28,11 @@ export interface ParsedEvent {
   /** False when the text named no date or time (then it's all day today). */
   dated: boolean;
   repeat: Repeat | null;
+  /**
+   * A repeat none of the presets is, as Google keeps it: "every 2nd and 4th
+   * Thursday" is "RRULE:FREQ=MONTHLY;BYDAY=2TH,4TH". (Then `repeat` is null.)
+   */
+  rule: string | null;
   /** Minutes before the start; "none" for no alert; null if not mentioned. */
   alert: number | "none" | null;
   /** Email addresses to invite. */
@@ -151,11 +157,17 @@ export function parseEvent(text: string, now: Date, { forTask = false } = {}): P
   // These go first: their numbers ("every 2 weeks", "30 min before") would
   // otherwise be read as dates or lengths.
   let repeat: Repeat | null = null;
+  /** "every 2nd and 4th Thursday": the days of the month it's on. */
+  let monthDays: MonthDay[] | null = null;
   let alert: number | "none" | null = null;
   const guests: string[] = [];
   if (!forTask) {
     const weekday = EVERY_WEEKDAY.exec(rest);
-    if (weekday) {
+    const inMonth = findMonthDays(rest);
+    if (inMonth) {
+      monthDays = inMonth.days;
+      rest = cut(rest, inMonth.index, inMonth.length);
+    } else if (weekday) {
       repeat = weekday[1] ? "biweekly" : "weekly";
       // Keep the day's name, so the event starts on the next one.
       rest = `${rest.slice(0, weekday.index)}${weekday[2]}${rest.slice(weekday.index + weekday[0].length)}`;
@@ -228,6 +240,15 @@ export function parseEvent(text: string, now: Date, { forTask = false } = {}): P
     }
   }
 
+  // On the first of those days from the date given (or today), at the time given.
+  if (monthDays) {
+    const first = nextMonthDay(start, monthDays);
+    const days = Math.round((startOfDay(first).getTime() - startOfDay(start).getTime()) / (24 * 60 * MS_PER_MINUTE));
+    const move = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, d.getHours(), d.getMinutes());
+    start = move(start);
+    end = move(end);
+  }
+
   let location: string | null = null;
   const place = forTask ? null : LOCATION.exec(rest);
   if (place) {
@@ -244,8 +265,9 @@ export function parseEvent(text: string, now: Date, { forTask = false } = {}): P
     end,
     allDay,
     location: location || null,
-    dated: Boolean(found || dayOfMonth),
+    dated: Boolean(found || dayOfMonth || monthDays),
     repeat,
+    rule: monthDays ? `RRULE:FREQ=MONTHLY;BYDAY=${byDay(monthDays)}` : null,
     alert,
     guests,
     dateText: found?.text ?? dayOfMonth?.[0] ?? null,

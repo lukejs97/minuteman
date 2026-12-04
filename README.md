@@ -22,7 +22,8 @@ Website: [lukejs97.github.io/minuteman](https://lukejs97.github.io/minuteman/)
   day's heading or a time (right-click for New Event or New Task), and type
   something like
   "Meeting with Paul Revere tomorrow 1pm at Green Dragon Tavern", "Muster
-  every weekday at 9:30 with samuel.adams@example.com" or "First Continental
+  every weekday at 9:30 with samuel.adams@example.com", "Committee of Safety
+  every 2nd and 4th Thursday at 7pm" or "First Continental
   Congress Sep 5 to Oct 26 in Philadelphia, remind me 1 day before". The fields
   below fill in as you type; change any of them by hand (title, times, all
   day, place, repeat, alert, guests, notes, calendar). Switch to **Task** to
@@ -76,7 +77,9 @@ Website: [lukejs97.github.io/minuteman](https://lukejs97.github.io/minuteman/)
   them. The organizer is told.
 - **Custom repeats:** Repeat → **Custom…**: every so many days, weeks,
   months or years; which weekdays; the 12th, the second Tuesday or the last
-  Friday of the month; ending never, on a date, or after a number of times.
+  Friday of the month, or **On certain days…** for several (the second and
+  fourth Thursday, or the third Thursday and fourth Wednesday); ending never,
+  on a date, or after a number of times.
 - **Attachments:** an event's or task's details show its files and **Add
   file…**. An event's files go to your Google Drive and are linked on the
   event, as Google Calendar does (Minuteman sees only the files it adds, not

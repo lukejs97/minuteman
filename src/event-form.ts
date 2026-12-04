@@ -44,6 +44,7 @@ import {
   localTimeZone,
   parseDate,
   sameClockIn,
+  startOfDay,
   toDateString,
   toLocalIso,
 } from "./time";
@@ -235,6 +236,7 @@ class Form {
     () => this.touched.add("repeat"),
     () => this.startValue(),
     () => this.allDay.checked,
+    (day) => this.moveStartTo(day),
   );
   /**
    * For one event in a repeating series: change just it, it and the ones
@@ -644,6 +646,18 @@ class Form {
     return this.allDay.checked ? parseDate(this.startDate.value) : combine(this.startDate.value, this.startTime.value);
   }
 
+  /** Starts on `day` instead, at the same time and for as long. */
+  private moveStartTo(day: Date): void {
+    const start = this.startValue();
+    const end = this.endValue();
+    if (!start || !end) return;
+    const days = Math.round((startOfDay(day).getTime() - startOfDay(start).getTime()) / 86_400_000);
+    const move = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, d.getHours(), d.getMinutes());
+    this.setWhen(move(start), move(end), this.allDay.checked);
+    this.touched.add("when");
+    this.customRepeat.refresh();
+  }
+
   /** For all-day events, the midnight after the last day. */
   private endValue(): Date | null {
     if (!this.endDate.value) return null;
@@ -815,8 +829,10 @@ class Form {
       if (lookUp) this.lookUpPlace(lookUp);
       else window.clearTimeout(this.placeTimer);
       if (!this.touched.has("repeat")) {
-        this.repeat.value = parsed.repeat ?? "";
+        // "every 2nd and 4th Thursday": no preset says that, so Custom… does.
+        this.repeat.value = parsed.rule ? "custom" : (parsed.repeat ?? "");
         void this.showCustomRepeat();
+        if (parsed.rule) this.customRepeat.setFromRules([parsed.rule]);
       }
       if (!this.touched.has("alert")) this.alerts.setFromSentence(parsed.alert);
       if (!this.touched.has("guests")) this.guests.value = parsed.guests.join(", ");
