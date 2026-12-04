@@ -90,3 +90,28 @@ test("in the sentence box: the repeat, the title, and a start on the first day",
   assert.equal(weekly.rule, null);
   assert.equal(parseEvent("Ride monthly", now)!.repeat, "monthly");
 });
+
+test("every Sunday except some of them", () => {
+  assert.equal(days("Divine service every Sunday except the 5th"), "1SU,2SU,3SU,4SU");
+  assert.equal(days("Divine service every Sun but not the first and third"), "2SU,4SU,5SU");
+  assert.equal(days("Divine service all Sundays other than the 5th one"), "1SU,2SU,3SU,4SU");
+  assert.equal(days("Divine service every sunday except 5th sundays of the month"), "1SU,2SU,3SU,4SU");
+  // Not a fixed set of Sundays.
+  assert.equal(days("Divine service every Sunday except the last"), null);
+
+  const start = new Date(2026, 11, 6);
+  assert.equal(describeRecurrence(["RRULE:FREQ=MONTHLY;BYDAY=1SU,2SU,3SU,4SU"], start), "Every Sunday except the fifth");
+  assert.equal(describeRecurrence(["RRULE:FREQ=MONTHLY;BYDAY=2SU,4SU,5SU"], start), "Every Sunday except the first and third");
+  assert.equal(describeRecurrence(["RRULE:FREQ=MONTHLY;BYDAY=2SU,4SU"], start), "Monthly on the second and fourth Sunday");
+  assert.equal(describeRecurrence(["RRULE:FREQ=MONTHLY;BYDAY=2SU,3SU,4SU;COUNT=9"], start), "Every Sunday except the first and fifth, 9 times");
+
+  const now = new Date(2026, 11, 4, 9, 0); // Fri, Dec 4, 2026
+  const service = parseEvent("Divine service every Sunday except the 5th at 10am at Old North Church", now)!;
+  assert.equal(service.title, "Divine service");
+  assert.equal(service.location, "Old North Church");
+  assert.equal(service.rule, "RRULE:FREQ=MONTHLY;BYDAY=1SU,2SU,3SU,4SU");
+  assert.deepEqual(service.start, new Date(2026, 11, 6, 10, 0));
+  // Not the 5th Sunday (Nov 29, 2026): from the 28th, the next is Dec 6.
+  const later = parseEvent("Divine service every Sunday except the 5th at 10am", new Date(2026, 10, 28, 9, 0))!;
+  assert.deepEqual(later.start, new Date(2026, 11, 6, 10, 0));
+});

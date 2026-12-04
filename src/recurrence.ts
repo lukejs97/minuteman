@@ -1,6 +1,6 @@
 // A repeating event's rules (RFC 5545 RRULE lines, as Google keeps them) in
 // plain words, and the same rules ended after a given occurrence.
-import { describeMonthDays, readByDay } from "./month-days";
+import { describeExcept, describeMonthDays, readByDay } from "./month-days";
 
 const DAY_NAMES: Record<string, string> = {
   MO: "Monday",
@@ -82,7 +82,9 @@ export function describeRecurrence(rules: string[], start: Date): string | null 
       // "2TU": the second Tuesday; "2TH,4TH": the second and fourth Thursday.
       // Or "TU" with BYSETPOS=2: the second Tuesday.
       const nth = readByDay(p.BYDAY ?? "");
-      if (nth) words = `${every} on the ${describeMonthDays(nth)}`;
+      const except = nth && interval === 1 ? describeExcept(nth) : null;
+      if (except) words = except;
+      else if (nth) words = `${every} on the ${describeMonthDays(nth)}`;
       else if (days.length === 1 && DAY_NAMES[days[0]] && ORDINALS[p.BYSETPOS ?? ""])
         words = `${every} on the ${ORDINALS[p.BYSETPOS]} ${DAY_NAMES[days[0]]}`;
       else if (p.BYMONTHDAY) words = `${every} on the ${ordinalDay(Number(p.BYMONTHDAY.split(",")[0]))}`;

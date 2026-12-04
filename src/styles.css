@@ -1313,8 +1313,22 @@ dialog:focus {
   gap: 6px;
 }
 
+.repeat-month-days .repeat-line {
+  flex-wrap: nowrap;
+  max-width: 100%;
+}
+
+/* Narrow (a phone): on one line rather than wrapped; the weekday gives way first. */
 .repeat-month-days select {
+  flex: none;
   width: auto;
+  padding-left: 6px;
+  padding-right: 4px;
+}
+
+.repeat-month-days select + select {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 [hidden].repeat-weekdays,

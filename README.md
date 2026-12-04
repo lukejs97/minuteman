@@ -78,7 +78,8 @@ Website: [lukejs97.github.io/minuteman](https://lukejs97.github.io/minuteman/)
 - **Custom repeats:** Repeat → **Custom…**: every so many days, weeks,
   months or years; which weekdays; the 12th, the second Tuesday or the last
   Friday of the month, or **On certain days…** for several (the second and
-  fourth Thursday, or the third Thursday and fourth Wednesday); ending never,
+  fourth Thursday, the third Thursday and fourth Wednesday, or the first to
+  fourth Sunday: "every Sunday except the 5th" in a sentence); ending never,
   on a date, or after a number of times.
 - **Attachments:** an event's or task's details show its files and **Add
   file…**. An event's files go to your Google Drive and are linked on the

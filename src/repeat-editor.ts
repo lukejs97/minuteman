@@ -204,7 +204,10 @@ export class RepeatEditor {
     const rows = this.dayRows.map((row, i) => {
       const line = el("div", "repeat-line");
       const which = el("select", "text-input");
-      for (const [value, words] of [...ORDINALS.map((w, j) => [String(j + 1), w]), ["-1", "last"]]) which.append(new Option(words, value));
+      // "2nd" over "second": short enough for a phone's width beside "Wednesday".
+      for (const [value, words] of [["1", "1st"], ["2", "2nd"], ["3", "3rd"], ["4", "4th"], ["5", "5th"], ["-1", "last"]]) {
+        which.append(new Option(words, value));
+      }
       which.value = String(row.n);
       which.setAttribute("aria-label", "Which one");
       const day = el("select", "text-input");
@@ -217,7 +220,7 @@ export class RepeatEditor {
       };
       which.addEventListener("change", edited);
       day.addEventListener("change", edited);
-      line.append(el("span", undefined, "The"), which, day);
+      line.append(which, day);
       // At least one day: the last one can't be removed.
       if (this.dayRows.length > 1) {
         const remove = el("button", "alert-remove", "×");
@@ -235,9 +238,11 @@ export class RepeatEditor {
     const add = el("button", "alert-add", "Add a day");
     add.type = "button";
     add.addEventListener("click", () => {
-      // The next one along: after the second Thursday, the fourth (as most such meetings go).
+      // One not listed yet: after the second Thursday, the fourth (as most such
+      // meetings go), else the first free one (to make "all but the fifth").
       const last = this.dayRows[this.dayRows.length - 1];
-      const n = last.n === -1 ? 1 : last.n <= 2 ? last.n + 2 : last.n === 3 ? 4 : -1;
+      const used = new Set(this.dayRows.filter((r) => r.day === last.day).map((r) => r.n));
+      const n = [last.n + 2, 1, 2, 3, 4, 5, -1].find((k) => k >= -1 && k !== 0 && k <= 5 && !used.has(k)) ?? 1;
       this.dayRows.push({ n, day: last.day });
       this.renderMonthDays();
       this.update();

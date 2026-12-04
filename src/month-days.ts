@@ -47,6 +47,20 @@ export function nextMonthDay(from: Date, days: MonthDay[]): Date {
   return from;
 }
 
+/**
+ * "Every Sunday except the fifth": one weekday, on all but one or two of its
+ * first to fifth. Null for anything else.
+ */
+export function describeExcept(days: MonthDay[]): string | null {
+  const weekday = days[0]?.day;
+  if (!weekday || days.some((d) => d.day !== weekday || d.n === -1)) return null;
+  const on = new Set(days.map((d) => d.n));
+  const off = [1, 2, 3, 4, 5].filter((n) => !on.has(n));
+  if (off.length === 0) return `Every ${DAY_NAMES[weekday]}`;
+  if (off.length > 2) return null;
+  return `Every ${DAY_NAMES[weekday]} except the ${list(off.map((n) => ORDINALS[n]))}`;
+}
+
 /** "second and fourth Thursday", "third Thursday and fourth Wednesday", "last Friday". */
 export function describeMonthDays(days: MonthDay[]): string {
   const byWeekday = new Map<string, number[]>();
@@ -84,10 +98,34 @@ const IN_SENTENCE = new RegExp(
   "i",
 );
 
+/**
+ * "every Sunday except the 5th", "each Sun but not the first and third",
+ * "all Sundays other than the 5th one", "every Sunday except 5th Sundays".
+ * Not "except the last": that's no fixed set of Sundays.
+ */
+const EXCEPT = new RegExp(
+  `\\b(?:every|each|all)\\s+(${DAY})\\s+(?:except|but(?:\\s+not)?|other\\s+than|excluding|apart\\s+from)\\s+(?:for\\s+)?(?:the\\s+)?(${ORD}(?:${JOIN}(?:the\\s+)?${ORD})*)(?:\\s+(?:ones?|${DAY}))?(?:\\s+(?:of\\s+)?(?:the|each|every)\\s+month)?(?![\\w-])`,
+  "i",
+);
+
 const ORD_VALUE: Record<string, number> = { fi: 1, "1s": 1, se: 2, "2n": 2, th: 3, "3r": 3, fo: 4, "4t": 4, "5t": 5, la: -1 };
+const ordValue = (ord: string) => {
+  // "fifth" and "first" both start "fi".
+  const key = ord.toLowerCase();
+  return key === "fifth" ? 5 : ORD_VALUE[key.slice(0, 2)];
+};
 
 /** The monthly days named in `text` ("every 2nd and 4th Thursday"), and where. */
 export function findMonthDays(text: string): { days: MonthDay[]; index: number; length: number } | null {
+  const except = EXCEPT.exec(text);
+  if (except) {
+    const off = (except[2].match(new RegExp(ORD, "gi")) ?? []).map(ordValue);
+    const code = except[1].slice(0, 2).toUpperCase();
+    const days = [1, 2, 3, 4, 5].filter((n) => !off.includes(n)).map((n) => ({ n, day: code }));
+    // "Except the last" can't be said this way; left for the title, to be seen.
+    if (off.includes(-1) || !days.length) return null;
+    return { days, index: except.index, length: except[0].length };
+  }
   const found = IN_SENTENCE.exec(text);
   if (!found) return null;
   const listed = found[1] ?? found[2];
@@ -95,12 +133,7 @@ export function findMonthDays(text: string): { days: MonthDay[]; index: number; 
   for (const item of listed.match(new RegExp(ITEM, "gi")) ?? []) {
     const day = new RegExp(`${DAY}$`, "i").exec(item)!;
     const code = day[0].slice(0, 2).toUpperCase();
-    for (const ord of item.slice(0, day.index).match(new RegExp(ORD, "gi")) ?? []) {
-      // "fifth" and "first" both start "fi": told apart by their third letter.
-      const key = ord.toLowerCase();
-      const n = key === "fifth" ? 5 : ORD_VALUE[key.slice(0, 2)];
-      days.push({ n, day: code });
-    }
+    for (const ord of item.slice(0, day.index).match(new RegExp(ORD, "gi")) ?? []) days.push({ n: ordValue(ord), day: code });
   }
   return days.length ? { days, index: found.index, length: found[0].length } : null;
 }
