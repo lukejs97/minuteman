@@ -326,6 +326,7 @@ fn to_agenda_item(
         completed: false,
         overdue,
         due_at,
+        event_type: None,
         // Flip to Todoist's on-screen numbering: 1 = P1 (most urgent).
         priority: Some(5 - task.priority.clamp(1, 4)),
         account: None,

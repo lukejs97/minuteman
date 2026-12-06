@@ -71,6 +71,14 @@ const REPEAT_OPTIONS: [Repeat | "" | "custom", string][] = [
   ["custom", "Custom…"],
 ];
 
+/** Kinds of Google event that can't have guests (api.ts `eventType`), and why, in words. */
+const NO_GUESTS: Record<string, string> = {
+  fromGmail: "Google doesn't allow guests on events Gmail added (flights, reservations and the like).",
+  birthday: "Google doesn't allow guests on birthdays.",
+  outOfOffice: "Google doesn't allow guests on Out of office.",
+  focusTime: "Google doesn't allow guests on Focus time.",
+};
+
 const PRIORITY_OPTIONS: [string, string][] = [
   ["1", "Priority 1 (urgent)"],
   ["2", "Priority 2"],
@@ -253,6 +261,8 @@ class Form {
   private calendarNotes = el("div", "form-notes");
   private notifyGuests = el("input");
   private notifyRow = el("label", "form-check");
+  /** Why there can't be guests, for an event Google allows none on. */
+  private guestsNote = el("div", "form-notes");
   private calendarChoices: CalendarChoice[] = [];
   /** Each calendar choice's color, for the "calendar's color" swatch. */
   private calendarColors: (string | null)[] = [];
@@ -452,7 +462,8 @@ class Form {
     this.repeat.addEventListener("change", () => void this.showCustomRepeat());
     const alertRow = this.row(grid, "Alert", this.alerts.root);
     alertRow.previousElementSibling?.classList.add("alert-label");
-    this.row(grid, "Guests", this.guests);
+    this.guestsNote.hidden = true;
+    this.row(grid, "Guests", this.guests, this.guestsNote);
     // Type part of a name: your contacts with an email, to pick from.
     enableGuestSuggestions(this.guests);
     this.row(grid, "Notes", this.eventNotes);
@@ -749,6 +760,14 @@ class Form {
       this.repeat.disabled = true;
     }
     this.notifyRow.hidden = !item.attendees.some((a) => !a.isSelf);
+    // A clone is a plain event, which can have guests.
+    const noGuests = copy ? undefined : NO_GUESTS[item.eventType ?? ""];
+    if (noGuests) {
+      this.guests.disabled = true;
+      this.guests.placeholder = "";
+      this.guestsNote.textContent = noGuests;
+      this.guestsNote.hidden = false;
+    }
   }
 
   /** From a calendar file: its repeat and alerts (or the usual alerts), and a note of what's left out. */

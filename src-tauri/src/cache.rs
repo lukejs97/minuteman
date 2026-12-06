@@ -147,6 +147,7 @@ mod tests {
             completed: false,
             overdue: false,
             due_at: None,
+            event_type: None,
             priority: None,
             account: Some(account.into()),
             list_id: None,

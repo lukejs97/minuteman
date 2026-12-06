@@ -447,6 +447,7 @@ mod tests {
             completed: false,
             overdue: false,
             due_at: None,
+            event_type: None,
             priority: None,
             account: None,
             list_id: None,

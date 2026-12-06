@@ -59,6 +59,12 @@ export interface AgendaItem {
   overdue: boolean;
   /** Overdue tasks: when they were due ("YYYY-MM-DD", or an ISO timestamp for a time), since `start` is today's. */
   dueAt?: string | null;
+  /**
+   * Google events of a kind other than a plain one: "fromGmail" (added from
+   * Gmail), "birthday", "outOfOffice", "focusTime". Google allows no guests
+   * on these (event-form.ts NO_GUESTS).
+   */
+  eventType?: string | null;
   /** Tasks only: 1 (most urgent) to 4, as numbered in the Todoist app. */
   priority: number | null;
   /** Google events: the account they're in. */

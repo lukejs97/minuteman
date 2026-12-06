@@ -570,6 +570,8 @@ function toAgendaItem(account: Account, calendar: CalendarListEntry, event: Goog
     seriesId: event.recurringEventId ?? null,
     editable: account.canEditEvents && canWrite(calendar) && (organizedByYou || !!event.guestsCanModify),
     recurring: !!event.recurringEventId,
+    // Plain events are "default"; only the other kinds are noted (as in google/calendar.rs).
+    eventType: event.eventType && event.eventType !== "default" ? event.eventType : null,
     description: nonEmpty(event.description),
     attendees: guests,
     conferenceUrl,

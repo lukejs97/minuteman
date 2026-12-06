@@ -194,6 +194,8 @@ function sampleItems(from: Date, to: Date): AgendaItem[] {
       timed(day, "North Bridge", WORK, 9.5, 60, "Old North Bridge, Concord, MA");
     }
     if (weekday === 0) timed(day, "Family dinner", FAMILY, 18.5, 90);
+    // A booking Gmail put in the calendar: Google allows no guests on it.
+    if (date === 21) timed(day, "Packet sloop to Philadelphia", PERSONAL, 8, 240, "Long Wharf, Boston, MA", { eventType: "fromGmail" });
     if (date === 1) allDay(day, "Pay the rent", PERSONAL);
     if (date === 12) allDay(day, "Second Continental Congress", WORK, 3);
     if (date === 20) allDay(day, "Rachel's birthday", FAMILY);

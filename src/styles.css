@@ -993,6 +993,12 @@ body.dimmed::after {
   background: var(--surface);
 }
 
+/* Can't be changed here (Guests on a booking Gmail added, say): dimmed. */
+.text-input:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .text-input:focus {
   outline: 2px solid color-mix(in srgb, var(--accent) 50%, transparent);
   outline-offset: 1px;

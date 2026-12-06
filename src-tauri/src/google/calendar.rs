@@ -1275,6 +1275,8 @@ fn to_agenda_item(account: &str, can_edit: bool, calendar: &CalendarListEntry, e
     if event.event_type.as_deref() == Some("workingLocation") {
         return None;
     }
+    // Plain events are "default"; only the other kinds are noted.
+    let event_type = event.event_type.clone().filter(|t| t != "default");
     let declined = event
         .attendees
         .iter()
@@ -1376,6 +1378,7 @@ fn to_agenda_item(account: &str, can_edit: bool, calendar: &CalendarListEntry, e
         completed: false,
         overdue: false,
         due_at: None,
+        event_type,
         priority: None,
     })
 }

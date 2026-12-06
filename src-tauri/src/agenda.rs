@@ -84,6 +84,11 @@ pub struct AgendaItem {
     /// timestamp for a time), since `start` is today's.
     #[serde(default)]
     pub due_at: Option<String>,
+    /// Google events of a kind other than a plain one: "fromGmail" (added
+    /// from Gmail), "birthday", "outOfOffice", "focusTime". Google allows no
+    /// guests on these.
+    #[serde(default)]
+    pub event_type: Option<String>,
     /// Tasks only: 1 (most urgent) to 4, as numbered in the Todoist app.
     pub priority: Option<u8>,
     /// Google events: the account they're in.
