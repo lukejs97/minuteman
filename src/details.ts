@@ -18,7 +18,7 @@ import {
   type Attendee,
 } from "./api";
 import { openContacts } from "./contacts/open";
-import { el, setItemColor, showMenu } from "./dom";
+import { buttonExtras, el, fitButtonRow, setItemColor, showMenu } from "./dom";
 import { convertible } from "./event-form";
 import { deleteInSeries, inSeries } from "./series";
 import { deleteWithUndo } from "./undo";
@@ -136,10 +136,13 @@ export function openDetails(item: AgendaItem, actions: DetailActions): void {
     rows.append(row("Notes", notes));
   }
 
-  // On a computer, a row of words (Delete apart, on the left); on a phone,
-  // one row of equal buttons, each an icon over a short name, as a
-  // contact card's, with Close first and Edit, the one most wanted, last.
+  // On a computer, a row of words (Delete apart, on the left; Close and
+  // Edit last), with Open, Clone and Complete on a line of their own above
+  // when they don't all fit (fitButtonRow); on a phone, one row of equal
+  // buttons, each an icon over a short name, as a contact card's, with
+  // Close first and Edit, the one most wanted, last.
   const buttons = el("div", "dialog-buttons details-buttons");
+  const extras: HTMLElement[] = [];
   const error = el("p", "error");
   const button = (className: string, words: string, short: string, icon: string) => {
     const b = el("button", `${className} bar-button`);
@@ -172,7 +175,7 @@ export function openDetails(item: AgendaItem, actions: DetailActions): void {
     const open = button("text-button", todoist ? "Open in Todoist" : "Open in Google", todoist ? "Todoist" : "Google", ICONS.open);
     open.title = todoist ? "Open in Todoist" : "Open in Google Calendar";
     open.addEventListener("click", () => openUrl(url));
-    buttons.append(open);
+    extras.push(open);
   }
   if (canDuplicate(item)) {
     const copy = button("text-button", "Clone", "Clone", ICONS.duplicate);
@@ -180,7 +183,7 @@ export function openDetails(item: AgendaItem, actions: DetailActions): void {
       actions.duplicate(item); // the form first, so the dimmed background stays
       dialog.close();
     });
-    buttons.append(copy);
+    extras.push(copy);
   }
   if (item.kind === "task") {
     const toggle = button("text-button", item.completed ? "Mark not done" : "Complete", item.completed ? "Not done" : "Done", ICONS.done);
@@ -188,8 +191,9 @@ export function openDetails(item: AgendaItem, actions: DetailActions): void {
       dialog.close();
       actions.toggleTask(item);
     });
-    buttons.append(toggle);
+    extras.push(toggle);
   }
+  if (extras.length) buttons.append(buttonExtras(...extras));
   const close = button(changeable ? "text-button bar-close" : "primary-button bar-close", "Close", "Close", ICONS.close);
   close.addEventListener("click", () => dialog.close());
   if (changeable) {
@@ -205,6 +209,7 @@ export function openDetails(item: AgendaItem, actions: DetailActions): void {
 
   dialog.append(title, rows, error, buttons);
   dialog.showModal();
+  fitButtonRow(buttons);
   close.focus();
 }
 

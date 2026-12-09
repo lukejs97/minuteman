@@ -1805,6 +1805,25 @@ dialog:focus {
   margin-right: auto;
 }
 
+/* A row's lesser buttons (Open in Todoist, Clone, Complete; Open in Google
+   Contacts, Share…): in line with the rest while they all fit; when not
+   (fitButtonRow in dom.ts), a line of their own above, sharing it equally,
+   so the main buttons keep the bottom line, Edit last in its corner. */
+.button-extras {
+  display: contents;
+}
+
+.dialog-buttons.tiered .button-extras {
+  display: flex;
+  flex-basis: 100%;
+  order: -1;
+  gap: 8px;
+}
+
+.dialog-buttons.tiered .button-extras > button {
+  flex: 1 1 0;
+}
+
 /* An event's details: words on a computer; on a phone, one row of equal
    buttons, an icon over a short name (as a contact card's bar), Close
    first and Edit last. */

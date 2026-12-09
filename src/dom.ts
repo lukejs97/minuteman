@@ -186,6 +186,63 @@ export function backButton(to: string, onClick: () => void, className = ""): HTM
 }
 
 /**
+ * A row of buttons that never wraps unevenly. Its main buttons (Delete on
+ * the left; Close, Cancel or Back and Edit or Save on the right) stay
+ * together; the lesser ones go in its `extras` (buttonExtras). While they
+ * all fit on one line, with room to spare beside Delete, it's one line.
+ * When not, the extras take a line of their own above, sharing it equally,
+ * and the main buttons keep the bottom line, Edit last in its corner. A
+ * phone's bar of tiles (a grid) is left as it is. Rechecked as the window
+ * is resized and once its fonts are in.
+ */
+export function fitButtonRow(row: HTMLElement): void {
+  let width = -1;
+  const fit = () => {
+    if (!row.isConnected) {
+      fittedRows.delete(fit);
+      return;
+    }
+    const style = getComputedStyle(row);
+    if (style.display !== "flex") {
+      row.classList.remove("tiered");
+      width = -1;
+      return;
+    }
+    const available = row.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    if (available === width) return;
+    width = available;
+    row.classList.remove("tiered");
+    const buttons = [...row.querySelectorAll<HTMLElement>(":scope > button, :scope > .button-extras > button")].filter(
+      (b) => b.getClientRects().length > 0,
+    );
+    const gap = parseFloat(style.columnGap) || 0;
+    const needed = buttons.reduce((sum, b) => sum + b.getBoundingClientRect().width, 0) + gap * (buttons.length - 1);
+    row.classList.toggle("tiered", needed + ROOM_BESIDE_DELETE > available);
+  };
+  fittedRows.add(fit);
+  if (row.isConnected) fit();
+  requestAnimationFrame(fit); // in case it wasn't in the page yet
+  void document.fonts?.ready.then(() => {
+    width = -1;
+    fit();
+  });
+}
+
+/** A row's lesser buttons, for fitButtonRow: in line with the rest while they fit. */
+export function buttonExtras(...buttons: HTMLElement[]): HTMLElement {
+  const extras = el("div", "button-extras");
+  extras.append(...buttons);
+  return extras;
+}
+
+/** Room left over between Delete and the rest, at least, for one line. */
+const ROOM_BESIDE_DELETE = 24;
+const fittedRows = new Set<() => void>();
+window.addEventListener("resize", () => {
+  for (const fit of fittedRows) fit();
+});
+
+/**
  * Focuses `dialog` itself, no field in it, so a phone's keyboard stays down
  * until you tap a field. (Its outline is off: `dialog:focus` in styles.css.)
  */
