@@ -354,6 +354,24 @@ export function install(inApp = false): void {
   let accounts = ["paul.revere@example.com"];
   let todoistConnected = true;
   const completedTasks = new Set<string>();
+  // A repeating task as Todoist keeps it: one task, one ID, and done moves
+  // it on to its next date (every 2 days) instead of ending it.
+  const REPEATING_ID = "todoist:Wind the clock";
+  let repeatingDue = startOfDay(new Date());
+  const repeatingTask = (): AgendaItem => ({
+    // Today always has tasks to borrow the rest from.
+    ...sampleItems(startOfDay(new Date()), addDays(startOfDay(new Date()), 1)).find((item) => item.title === "Buy lantern oil")!,
+    id: REPEATING_ID,
+    title: "Wind the clock",
+    start: toDateString(repeatingDue),
+    end: toDateString(addDays(repeatingDue, 1)),
+    allDay: true,
+    overdue: false,
+    dueAt: null,
+    priority: 3,
+    recurring: true,
+    repeat: "every 2 days",
+  });
   const created: AgendaItem[] = [];
   // Changes to sample items, which are made afresh for every request.
   const edits = new Map<string, Partial<AgendaItem>>();
@@ -490,7 +508,7 @@ export function install(inApp = false): void {
         const { from, to } = args as { from: string; to: string };
         // Like the real API: done tasks aren't returned, nor any tasks without Todoist.
         const range = { from: parseDate(from), to: parseDate(to) };
-        const items = [...sampleItems(range.from, range.to), ...created]
+        const items = [...sampleItems(range.from, range.to), repeatingTask(), ...created]
           .filter((item) => !deleted.has(item.id))
           .map((item) => ({ ...item, ...edits.get(item.id), sourceId: item.id }))
           .map((item) => {
@@ -707,6 +725,10 @@ export function install(inApp = false): void {
       }
       case "set_task_due": {
         const { id, due } = args as { id: string; due: TaskDue };
+        if (id === REPEATING_ID && (due.kind === "at" || due.kind === "move")) {
+          repeatingDue = startOfDay(parseDate(due.at));
+          return null;
+        }
         edit(id, dueFields(due));
         return null;
       }
@@ -724,6 +746,11 @@ export function install(inApp = false): void {
         return null;
       case "set_task_completed": {
         const { id, completed } = args as { id: string; completed: boolean };
+        // Like Todoist: done moves a repeating task on; reopening doesn't move it back.
+        if (id === REPEATING_ID) {
+          if (completed) repeatingDue = addDays(repeatingDue, 2);
+          return null;
+        }
         if (completed) completedTasks.add(id);
         else completedTasks.delete(id);
         return null;

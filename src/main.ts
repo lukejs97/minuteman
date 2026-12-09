@@ -168,17 +168,26 @@ function rerender(): void {
   if (shown) render(shown.agenda);
 }
 
-/** Ticks a task off (or back on) right away, then tells Todoist. */
+/**
+ * Ticks a task off (or back on) right away, then tells Todoist. A repeating
+ * one isn't done for good: Todoist keeps it (same ID) and moves it to its
+ * next date, so once Todoist has it, it's fetched fresh to show there.
+ */
 async function toggleTask(item: AgendaItem, undoable = true): Promise<void> {
   const completed = !item.completed;
   toggledTasks.set(item.id, { ...item, completed });
   rerender();
   try {
-    await setTaskCompleted(item.id, completed);
+    if (!completed && item.recurring && item.source === "todoist") {
+      // Undoing a repeating one: Todoist's reopen doesn't bring its date
+      // back, so move it back to the date it was done on (as a drag would).
+      const at = item.allDay ? toDateString(itemStart(item)) : toLocalIso(itemStart(item));
+      await setTaskDue(item.sourceId!, { kind: "move", at });
+    } else await setTaskCompleted(item.id, completed);
     announceChange();
     if (completed && undoable) offerUndo(`Completed “${item.title}”`, () => toggleTask({ ...item, completed }, false));
-    if (!completed) {
-      // Reopened: Todoist lists it again, so fetch it fresh.
+    if (!completed || item.recurring) {
+      // Reopened, or a repeating one now on its next date: fetch it fresh.
       toggledTasks.delete(item.id);
       cache.clear();
       await load();
