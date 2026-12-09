@@ -362,21 +362,22 @@ main.contacts-main {
   color: var(--gold);
 }
 
-/* Message, Call, Email, FaceTime, Meet, Map. */
+/* Message, Call, Email, FaceTime, Meet, Map: always one row of equal
+   tiles, narrower in a narrow pane, never one left over on a second row. */
 .card-quick {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-auto-columns: minmax(0, 96px);
+  grid-auto-flow: column;
   gap: 8px;
   margin: 20px 0 8px;
 }
 
 .quick-action {
   display: flex;
-  flex: 1 1 64px;
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  max-width: 96px;
+  min-width: 0;
   padding: 8px 4px 6px;
   border: none;
   border-radius: 10px;
@@ -394,9 +395,13 @@ main.contacts-main {
 }
 
 .quick-label {
+  max-width: 100%;
+  overflow: hidden;
   font-size: 11px;
   font-weight: 500;
   color: var(--text);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .card-fields {

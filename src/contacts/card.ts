@@ -3,7 +3,7 @@
 // your events with them from Minuteman.
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { errorMessage, search, type AgendaItem, type Contact, type Interaction, type Labeled } from "../api";
-import { BACK_ICON, el, setItemColor } from "../dom";
+import { BACK_ICON, buttonExtras, el, fitButtonRow, setItemColor } from "../dom";
 import { mapLink } from "../maps";
 import { describeTimes, itemEnd, itemStart } from "../time";
 import { describeLatest, KIND_WORDS, latestByContact, relativeTime } from "./history";
@@ -456,6 +456,9 @@ function footer(contact: Contact, actions: CardActions): HTMLElement {
   const share = button("text-button", "Share…", "Share", FOOTER_ICONS.share, (b) => actions.share(contact, b));
   share.title = "Send their contact card, or copy it";
   const edit = button("primary-button", "Edit", "Edit", FOOTER_ICONS.edit, () => actions.edit(contact));
-  buttons.append(back, remove, google, share, edit);
+  // Open in Google Contacts and Share… on a line of their own above when
+  // they don't all fit (narrow windows), Delete and Edit below.
+  buttons.append(back, remove, buttonExtras(google, share), edit);
+  fitButtonRow(buttons);
   return buttons;
 }
