@@ -100,7 +100,10 @@ function show(loaded: Agenda): void {
 function draw(): void {
   const today = startOfDay(new Date());
   const items = (agenda?.items ?? []).filter((item) => !isHidden(item));
+  // Drawing replaces "Today"; keep the keyboard on it if it was there.
+  const onToday = document.activeElement?.closest(".flyout-title") != null;
   root.replaceChildren(header(today), miniMonth(items, today), list(items));
+  if (onToday) root.querySelector<HTMLElement>(".flyout-title button")?.focus();
 }
 
 /** Icons for the header's buttons (fixed markup, no user text): the main window's, and the popup's own. */
@@ -136,7 +139,14 @@ function iconButton(icon: keyof typeof ICONS, label: string, onClick: () => void
 function header(today: Date): HTMLElement {
   const head = el("header", "flyout-head");
   const titles = el("div");
-  titles.append(el("h1", "flyout-title", "Today"), el("p", "flyout-date", todayTitle.format(today)));
+  // "Today" takes the month and the list back to today, like the main
+  // window's title.
+  const heading = el("h1", "flyout-title");
+  const todayButton = el("button", "title-button", "Today");
+  todayButton.title = "Go to today";
+  todayButton.addEventListener("click", reset);
+  heading.append(todayButton);
+  titles.append(heading, el("p", "flyout-date", todayTitle.format(today)));
   // Dragging the header moves the window, which detaches it (the Rust side
   // notices the move).
   head.addEventListener("mousedown", (e) => {
@@ -258,10 +268,12 @@ function goToMonth(direction: 1 | -1): void {
   void load();
 }
 
-/** Back to today, e.g. each time the window opens. */
+/** Back to today: each time the window opens, or "Today" in its header. */
 function reset(): void {
   state.month = monthOf(new Date());
   state.selected = startOfDay(new Date());
+  // Drawn now: a load that finds nothing new leaves the page as it is.
+  if (agenda) draw();
   void load();
 }
 

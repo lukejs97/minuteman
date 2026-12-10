@@ -218,7 +218,8 @@ Website: [lukejs97.github.io/minuteman](https://lukejs97.github.io/minuteman/)
   ([docs/google-cloud-setup.md](docs/google-cloud-setup.md)); accounts added
   earlier get an **Allow…** button.
 - **Menu bar** (notification area on Windows): the Minuteman icon opens a
-  small month calendar with the next few days, and **+** to add. `⌥⌘N`
+  small month calendar with the next few days, and **+** to add; click
+  **Today** at its top to go back to today. `⌥⌘N`
   (Ctrl+Alt+N on Windows) adds an event from any app. Closing the window keeps
   Minuteman running there; quit from the icon's right-click menu or with ⌘Q.
   What's next shows beside the icon ("Lexington and Concord in 12 min", "○ Paul Revere's ride at
