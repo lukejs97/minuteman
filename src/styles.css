@@ -2992,6 +2992,11 @@ body.detached .fly-close {
   grid-template-columns: 18px 62px 1fr;
 }
 
+/* A task is one line here (no list under it): closer together. */
+.flyout .item.task {
+  padding-block: 3px;
+}
+
 /* ---------- Settings ---------- */
 
 .settings-rows {

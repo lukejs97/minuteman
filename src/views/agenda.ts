@@ -75,7 +75,8 @@ function renderItem(item: AgendaItem, day: Date, ctx: ViewContext): HTMLElement 
 
   const body = el("div", "item-body");
   body.append(el("div", "item-title", item.title));
-  const meta = [item.location, item.listName].filter(Boolean).join(" · ");
+  const list = item.kind === "task" && ctx.hideTaskLists ? null : item.listName;
+  const meta = [item.location, list].filter(Boolean).join(" · ");
   body.append(el("div", "item-meta", meta));
   const leave = leaveLabel(item, "item-leave");
   if (leave) body.append(leave);

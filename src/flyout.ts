@@ -248,6 +248,7 @@ function list(items: AgendaItem[]): HTMLElement {
     toggleTask,
     openItem: showDetails,
     moveItem: () => {},
+    hideTaskLists: true,
   });
   return box;
 }

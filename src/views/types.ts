@@ -33,4 +33,6 @@ export interface ViewContext {
    * a whole day (`allDay`). From double-clicking or right-clicking an empty spot.
    */
   create?(start: Date, allDay: boolean, mode: "event" | "task"): void;
+  /** Leave out a task's list (Todoist project): the menu bar window, kept short. */
+  hideTaskLists?: boolean;
 }
