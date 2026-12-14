@@ -809,8 +809,11 @@ function dropEmptyPrivate(body: Record<string, unknown>): void {
 }
 
 /**
- * Google replaces the whole private-property map when a patch includes one.
- * Read what's there and lay our keys over it. An empty string removes a key.
+ * Reads the event's private properties and lays ours over them, so saving
+ * alerts doesn't wipe the floating flag. An empty string removes a key: as
+ * null, since a patch merges the map into what Google has, so a key left out
+ * would keep its old value (a cleared Leave from came back). As
+ * `lay_over_private` in calendar.rs.
  */
 async function mergePrivate(token: string, calendarId: string, eventId: string, body: Record<string, unknown>): Promise<void> {
   const ext = body.extendedProperties as { private?: Record<string, string> } | undefined;
@@ -818,10 +821,10 @@ async function mergePrivate(token: string, calendarId: string, eventId: string, 
   const url = new URL(`${API}/${path("calendars", calendarId, "events", eventId)}`);
   url.searchParams.set("fields", "extendedProperties/private");
   const current = await google<{ extendedProperties?: { private?: Record<string, string> } }>(token, url.toString());
-  const merged = { ...(current.extendedProperties?.private ?? {}) };
+  const merged: Record<string, string | null> = { ...(current.extendedProperties?.private ?? {}) };
   for (const [key, value] of Object.entries(ext.private)) {
-    if (value === "") delete merged[key];
-    else merged[key] = value;
+    if (value !== "") merged[key] = value;
+    else if (key in merged) merged[key] = null;
   }
   body.extendedProperties = { private: merged };
 }

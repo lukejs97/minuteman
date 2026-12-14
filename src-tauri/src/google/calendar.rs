@@ -1027,9 +1027,27 @@ fn drop_empty_private(body: &mut Value) {
     }
 }
 
-/// Google replaces the whole private-property map when a patch includes one.
-/// Read what's there and lay our keys over it, so saving alerts doesn't wipe
-/// the floating flag (or the other way round). An empty string removes a key.
+/// Lays our private properties over the event's `current` ones. An empty
+/// string removes a key: as `null`, since a patch merges the map into what
+/// Google has, so a key left out would keep its old value (a cleared Leave
+/// from came back). The rest are sent as they are, in case Google replaces
+/// the map instead.
+fn lay_over_private(current: serde_json::Map<String, Value>, ours: serde_json::Map<String, Value>) -> serde_json::Map<String, Value> {
+    let mut private = current;
+    for (key, value) in ours {
+        if value.as_str() == Some("") {
+            if private.contains_key(&key) {
+                private.insert(key, Value::Null);
+            }
+        } else {
+            private.insert(key, value);
+        }
+    }
+    private
+}
+
+/// Reads the event's private properties and lays ours over them, so saving
+/// alerts doesn't wipe the floating flag (or the other way round).
 async fn merge_private(
     http: &reqwest::Client,
     token: &str,
@@ -1044,19 +1062,12 @@ async fn merge_private(
     url.path_segments_mut().expect("base URL").extend(["calendars", calendar_id, "events", event_id]);
     url.query_pairs_mut().append_pair("fields", "extendedProperties/private");
     let current: Value = get_json(http, token, url).await?;
-    let mut private = current
+    let current = current
         .pointer("/extendedProperties/private")
         .and_then(|v| v.as_object())
         .cloned()
         .unwrap_or_default();
-    for (key, value) in ours {
-        if value.as_str() == Some("") {
-            private.remove(&key);
-        } else {
-            private.insert(key, value);
-        }
-    }
-    body["extendedProperties"] = json!({ "private": private });
+    body["extendedProperties"] = json!({ "private": lay_over_private(current, ours) });
     Ok(())
 }
 
@@ -1762,6 +1773,19 @@ mod tests {
         .unwrap();
         assert_eq!(cleared["extendedProperties"]["private"][LEAVE_FROM], json!(""));
         assert!(cleared["extendedProperties"]["private"].get(LOCAL_ALERTS).is_none());
+    }
+
+    #[test]
+    fn clearing_a_private_property_sends_null() {
+        let current = json!({ LEAVE_FROM: "100 High St", FLOATING: "true", LOCAL_ALERTS: "{}" });
+        let ours = json!({ LEAVE_FROM: "", LOCAL_ALERTS: "{\"at\":[]}", "minutemanOther": "" });
+        let merged = lay_over_private(current.as_object().unwrap().clone(), ours.as_object().unwrap().clone());
+        // Google merges a patch's map: null deletes the key; leaving it out would keep it.
+        assert_eq!(merged.get(LEAVE_FROM), Some(&Value::Null));
+        assert_eq!(merged.get(FLOATING), Some(&json!("true")));
+        assert_eq!(merged.get(LOCAL_ALERTS), Some(&json!("{\"at\":[]}")));
+        // Not there before: nothing to clear.
+        assert!(!merged.contains_key("minutemanOther"));
     }
 
     #[test]
