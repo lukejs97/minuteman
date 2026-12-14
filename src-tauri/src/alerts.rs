@@ -330,13 +330,21 @@ fn event_start(item: &AgendaItem) -> Option<DateTime<Local>> {
     }
 }
 
+/// While an event is on, the next one takes over the menu bar once it starts
+/// within this long ("Call in 45 min")...
+const NEXT_TAKES_OVER: TimeDelta = TimeDelta::minutes(60);
+/// ...or once the one that's on has this long or less left ("Work until 5:00
+/// PM" becomes "Dinner at 6:00 PM" at 4:30).
+const LAST_STRETCH: TimeDelta = TimeDelta::minutes(30);
+
 /// Beside the menu bar icon: what's next ("Standup in 12 min", "Lunch at
-/// 1:00 PM", "○ Pay rent in 5 min" for a task), or, while an event is on and
-/// nothing else starts before it ends, that one ("Work until 5:00 PM").
-/// `None` when nothing's on or coming up in the next 12 hours.
+/// 1:00 PM", "○ Pay rent in 5 min" for a task), or, while an event is on,
+/// that one ("Work until 5:00 PM"). `None` when nothing's on or coming up in
+/// the next 12 hours.
 ///
-/// What starts next wins over what's on: you know you're at work, but not
-/// that a call's coming up during it.
+/// What's on shows its end until the next thing is near: when that starts
+/// within an hour, or when what's on has half an hour or less left. Then the
+/// next one, so a call during work or dinner after it shows in good time.
 fn menu_bar_text(items: &[AgendaItem], now: DateTime<Local>) -> Option<String> {
     let times = |item: &AgendaItem| {
         let start = DateTime::parse_from_rfc3339(&item.start).ok()?.with_timezone(&Local);
@@ -362,8 +370,10 @@ fn menu_bar_text(items: &[AgendaItem], now: DateTime<Local>) -> Option<String> {
         ItemKind::Event => short(&item.title),
     };
     match (next, ongoing) {
-        // On now, and nothing else starts before it ends: this one.
-        (next, Some((item, (_, end)))) if next.is_none_or(|(_, (start, _))| start >= end) => {
+        // On now, and the next isn't near yet (or there's none): this one.
+        (next, Some((item, (_, end))))
+            if next.is_none_or(|(_, (start, _))| start - now > NEXT_TAKES_OVER && end - now > LAST_STRETCH) =>
+        {
             Some(format!("{} until {}", name(item), clock(end)))
         }
         (Some((item, (start, _))), _) => {
@@ -371,7 +381,8 @@ fn menu_bar_text(items: &[AgendaItem], now: DateTime<Local>) -> Option<String> {
             let minutes = ((start - now).num_seconds() + 59) / 60;
             Some(match minutes {
                 0 => format!("{} now", name(item)),
-                1..60 => format!("{} in {minutes} min", name(item)),
+                // From an hour out, when the next one can take over from what's on.
+                1..=60 => format!("{} in {minutes} min", name(item)),
                 _ => format!("{} at {}", name(item), clock(start)),
             })
         }
@@ -494,12 +505,21 @@ mod tests {
         };
         assert_eq!(menu_bar_text(&[event("Standup", 12, 27)], now).unwrap(), "Standup in 12 min");
         assert!(menu_bar_text(&[event("Lunch", 90, 150)], now).unwrap().starts_with("Lunch at "));
-        // On now, and the next one starts after it ends: the one that's on.
-        let busy = [event("Workshop", -30, 60), event("Lunch", 90, 150)];
+        // On now, and the next one isn't near yet: the one that's on.
+        let busy = [event("Workshop", -30, 120), event("Lunch", 150, 210)];
         assert!(menu_bar_text(&busy, now).unwrap().starts_with("Workshop until "));
-        // ...but one starting before it ends takes over.
-        let soon = [event("Workshop", -30, 60), event("Call with a very long name indeed", 10, 40)];
+        // ...not even one starting during it, until it's within the hour.
+        let later = [event("Work", -60, 480), event("Call", 61, 91)];
+        assert!(menu_bar_text(&later, now).unwrap().starts_with("Work until "));
+        let soon = [event("Workshop", -30, 120), event("Call with a very long name indeed", 10, 40)];
         assert_eq!(menu_bar_text(&soon, now).unwrap(), "Call with a very long… in 10 min");
+        let hour = [event("Work", -60, 480), event("Call", 60, 90)];
+        assert_eq!(menu_bar_text(&hour, now).unwrap(), "Call in 60 min");
+        // In what's on's last half hour, what comes after it, however far off.
+        let dinner = [event("Work", -450, 30), event("Dinner", 90, 150)];
+        assert!(menu_bar_text(&dinner, now).unwrap().starts_with("Dinner at "));
+        let early = [event("Work", -450, 31), event("Dinner", 90, 150)];
+        assert!(menu_bar_text(&early, now).unwrap().starts_with("Work until "));
         // Tasks at a time count too, marked as tasks; done ones don't.
         let task = |title: &str, start: i64, completed: bool| AgendaItem {
             kind: ItemKind::Task,
@@ -507,9 +527,9 @@ mod tests {
             completed,
             ..event(title, start, start)
         };
-        let work = [event("Work", -60, 480), task("Test", 120, false)];
-        assert!(menu_bar_text(&work, now).unwrap().starts_with("○ Test at "));
-        let done = [event("Work", -60, 480), task("Test", 120, true)];
+        let work = [event("Work", -60, 480), task("Test", 45, false)];
+        assert_eq!(menu_bar_text(&work, now).unwrap(), "○ Test in 45 min");
+        let done = [event("Work", -60, 480), task("Test", 45, true)];
         assert!(menu_bar_text(&done, now).unwrap().starts_with("Work until "));
         assert!(menu_bar_text(&[event("Tomorrow", 60 * 20, 60 * 21)], now).is_none());
     }

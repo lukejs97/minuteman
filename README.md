@@ -223,8 +223,9 @@ Website: [lukejs97.github.io/minuteman](https://lukejs97.github.io/minuteman/)
   (Ctrl+Alt+N on Windows) adds an event from any app. Closing the window keeps
   Minuteman running there; quit from the icon's right-click menu or with ⌘Q.
   What's next shows beside the icon ("Lexington and Concord in 12 min", "○ Paul Revere's ride at
-  10:00 PM" for a task), or what's on now if nothing starts before it ends
-  ("Congress until 5:00 PM"); turn it off in Settings. **Open at login** (Settings) starts Minuteman there when you log in, its window closed. Resize the small window from its edges; drag it (or click its
+  10:00 PM" for a task), or what's on now ("Congress until 5:00 PM") until the
+  next is near: starting within the hour, or once what's on has half an hour
+  left (so dinner after work shows from 4:30); turn it off in Settings. **Open at login** (Settings) starts Minuteman there when you log in, its window closed. Resize the small window from its edges; drag it (or click its
   detach button) to keep it open as a window of its own.
 - **Stays in sync:** changes made elsewhere (Google Calendar, Todoist, your
   phone) show up within a minute while Minuteman is open, and as soon as you
