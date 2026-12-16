@@ -99,13 +99,20 @@ export interface At {
 }
 
 /** `sentence`: starts the sentence box with it, e.g. "Meeting with Sam Lee with sam@example.com". */
+/**
+ * `day`: the day it's on when nothing else chooses one (no `at`, no day in
+ * the sentence): the first day in view, rather than today.
+ */
 export function openNew(
   onSaved: (saved: Saved) => void,
   mode: Mode = "event",
   at: At | null = null,
   sentence = "",
+  day: Date | null = null,
 ): void {
-  new Form(onSaved, mode, null, at, sentence).open();
+  const form = new Form(onSaved, mode, null, at, sentence);
+  form.day = day;
+  form.open();
 }
 
 /** Opens the New window filled in like `item`: a copy to change and add. */
@@ -314,6 +321,8 @@ class Form {
   private fileNote = "";
   /** Adding from a file of several: which this is ("Event 2 of 3 in …"). */
   fileWhere = "";
+  /** New: the day it's on when nothing chooses one (the first day in view). */
+  day: Date | null = null;
   /** Resolves once the window closes. */
   readonly closed = new Promise<void>((resolve) => this.dialog.addEventListener("close", () => resolve()));
 
@@ -697,9 +706,13 @@ class Form {
     if (at?.allDay) {
       this.setWhen(at.start, addDays(at.start, 1), true);
     } else {
-      // The time chosen, or else the next whole hour; for an hour.
+      // The time chosen, or else the next whole hour (on the day in view); for an hour.
       const start = at ? new Date(at.start) : new Date();
-      if (!at) start.setHours(start.getHours() + 1, 0, 0, 0);
+      if (!at) {
+        start.setHours(start.getHours() + 1, 0, 0, 0);
+        const day = this.day;
+        if (day) start.setFullYear(day.getFullYear(), day.getMonth(), day.getDate());
+      }
       this.setWhen(start, new Date(start.getTime() + 60 * 60 * 1000), false);
     }
     this.fillDueFromAt();
@@ -708,9 +721,9 @@ class Form {
     this.showTaskRepeat();
   }
 
-  /** A new task's due date (and time): the day chosen, or else today. */
+  /** A new task's due date (and time): the day chosen, or else the day in view (or today). */
   private fillDueFromAt(): void {
-    this.dueDate.value = toDateString(this.at ? this.at.start : new Date());
+    this.dueDate.value = toDateString(this.at ? this.at.start : (this.day ?? new Date()));
     this.dueTime.value = this.at && !this.at.allDay ? timeString(this.at.start) : "";
   }
 
@@ -819,13 +832,18 @@ class Form {
     }, 400);
   }
 
+  /** The day a time in the sentence goes on when it names none: the day chosen, or the day in view. */
+  private baseDay(): Date | undefined {
+    return this.at?.start ?? this.day ?? undefined;
+  }
+
   /** Fills in every field not yet set by hand from the sentence. */
   private fromSentence(): void {
     if (this.item) return;
     const text = this.sentence.value;
     const now = new Date();
     if (this.mode === "event") {
-      const parsed = text.trim() ? parseEvent(text, now) : null;
+      const parsed = text.trim() ? parseEvent(text, now, { day: this.baseDay() }) : null;
       if (!parsed) return;
       let { title, location } = parsed;
       /** What to look up once typing pauses, if anything (a word half typed is dropped). */
@@ -856,7 +874,7 @@ class Form {
       if (!this.touched.has("alert")) this.alerts.setFromSentence(parsed.alert);
       if (!this.touched.has("guests")) this.guests.value = parsed.guests.join(", ");
     } else {
-      const parsed = text.trim() ? parseTask(text, now) : null;
+      const parsed = text.trim() ? parseTask(text, now, { day: this.baseDay() }) : null;
       if (!parsed) return;
       if (!this.touched.has("title")) this.taskName.value = parsed.title;
       if (!this.touched.has("due")) {

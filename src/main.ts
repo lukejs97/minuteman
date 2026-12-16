@@ -482,7 +482,23 @@ function showDetails(item: AgendaItem): void {
 
 /** Opens "New event" (or task); once it's added, shows the day it's on. */
 function newEvent(mode: "event" | "task" = "event", at: At | null = null): void {
-  openNew(added(at), mode, at);
+  openNew(added(at), mode, at, "", at ? null : dayInView());
+}
+
+/**
+ * The day a new event or task starts on when none is chosen: the first day
+ * in view (the leftmost in Day, the multi-day view and Week; where the list
+ * starts in Agenda). A month or year: today if it's in it, else its first day.
+ */
+function dayInView(): Date {
+  const today = startOfDay(new Date());
+  const anchor = startOfDay(state.anchor);
+  if (state.view === "month") {
+    const same = anchor.getFullYear() === today.getFullYear() && anchor.getMonth() === today.getMonth();
+    return same ? today : new Date(anchor.getFullYear(), anchor.getMonth(), 1);
+  }
+  if (state.view === "year") return anchor.getFullYear() === today.getFullYear() ? today : new Date(anchor.getFullYear(), 0, 1);
+  return anchor;
 }
 
 /** Once something's added: shows the day it's on (`at`: where it was added from, already on screen). */

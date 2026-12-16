@@ -110,7 +110,11 @@ const DANGLING = /(?:\s+(?:on|at|from|by|until|till|to|for|this|next|in|-|–|,)
  * Reads a task: like an event, but a place stays part of the name ("Buy milk
  * at Tesco"), there may be no date, and "p1"–"p4" sets the priority.
  */
-export function parseTask(text: string, now: Date): ParsedTask | null {
+/**
+ * `day`: the day a time with no day of its own goes on ("lunch 1pm" on the
+ * first day in view, rather than today). A day named wins ("tomorrow 1pm").
+ */
+export function parseTask(text: string, now: Date, { day }: { day?: Date } = {}): ParsedTask | null {
   const priority = PRIORITY.exec(text);
   let rest = priority ? cut(text, priority.index, priority[0].length) : text;
 
@@ -132,7 +136,7 @@ export function parseTask(text: string, now: Date): ParsedTask | null {
     }
   }
 
-  const parsed = parseEvent(rest, now, { forTask: true });
+  const parsed = parseEvent(rest, now, { forTask: true, day });
   if (!parsed) return null;
   if (repeat && parsed.dateText) {
     const when = parsed.dateText.replace(/^(?:at|on)\s+/i, "");
@@ -151,7 +155,11 @@ export function parseTask(text: string, now: Date): ParsedTask | null {
  * `forTask`: leave places, repeats, alerts and guests in the name, since a
  * task has none of those here.
  */
-export function parseEvent(text: string, now: Date, { forTask = false } = {}): ParsedEvent | null {
+export function parseEvent(
+  text: string,
+  now: Date,
+  { forTask = false, day }: { forTask?: boolean; day?: Date } = {},
+): ParsedEvent | null {
   let rest = text.trim();
 
   // These go first: their numbers ("every 2 weeks", "30 min before") would
@@ -238,6 +246,15 @@ export function parseEvent(text: string, now: Date, { forTask = false } = {}): P
       // "10pm-1am": the end is on the next day.
       while (end < start) end = addDays(end, 1);
     }
+  }
+
+  // A time with no day ("1pm"): on `day`, if that isn't today.
+  const dayNamed = found && (found.start.isCertain("day") || found.start.isCertain("weekday") || found.start.isCertain("month"));
+  if (found && !dayNamed && day && startOfDay(day).getTime() !== startOfDay(now).getTime()) {
+    const days = Math.round((startOfDay(day).getTime() - startOfDay(start).getTime()) / (24 * 60 * MS_PER_MINUTE));
+    const move = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, d.getHours(), d.getMinutes());
+    start = move(start);
+    end = move(end);
   }
 
   // On the first of those days from the date given (or today), at the time given.

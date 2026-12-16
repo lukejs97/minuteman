@@ -307,10 +307,17 @@ function showDetails(item: AgendaItem): void {
 }
 
 function newEvent(): void {
-  openNew(({ start }) => {
-    if (start) select(startOfDay(start));
-    changed();
-  });
+  // On the day chosen in the month (the list's first), unless the sentence says otherwise.
+  openNew(
+    ({ start }) => {
+      if (start) select(startOfDay(start));
+      changed();
+    },
+    "event",
+    null,
+    "",
+    state.selected,
+  );
 }
 
 function showSignedOut(): void {
